@@ -90,6 +90,10 @@ service cloud.firestore {
       allow read:  if isAdmin() || (resource.data.imobilId is string && nivel(resource.data.imobilId) >= 1);
       allow write: if false;
     }
+    match /facturi_erori/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     match /citiri/{id} {
       allow read:   if rd(1);
       allow create: if wr(2);
