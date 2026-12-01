@@ -1,4 +1,4 @@
- & push# Import facturi din Gmail (Apps Script → Netlify → Claude → Firestore)
+# Import facturi din Gmail (Apps Script → Netlify → Claude → Firestore)
 
 ## Cum funcționează
 1. Scriptul din contul `utilitatioasiu@gmail.com` caută zilnic mailurile de la furnizori cu PDF atașat (doar citire).
@@ -20,7 +20,8 @@
 1. script.google.com → New project → denumește `Rentis facturi`.
 2. Project Settings → bifează „Show appsscript.json manifest file”. Înlocuiește conținutul `appsscript.json` cu cel din `apps-script/appsscript.json`.
 3. Înlocuiește `Code.gs` cu `apps-script/Code.gs`.
-4. Project Settings → Script properties → Add: `RENTIS_SECRET` = același secret ca în Netlify.
-5. Rulează `verificaLegatura` (Run). La prima rulare apare autorizarea: Review permissions → alege contul → „Advanced” → „Go to Rentis facturi (unsafe)” → Allow. Permisiunile cerute sunt doar citire Gmail, apeluri externe și declanșatoare.
-6. Rulează `ruleazaTest` (trimite cel mult 2 facturi) și verifică în aplicație.
-7. Rulează `instaleazaDeclansator` o singură dată.
+4. În stânga, lângă **Services**, apasă **+** → alege **Gmail API** (v1), identificator `Gmail` → **Add**.
+5. Project Settings → Script properties → Add: `RENTIS_SECRET` = același secret ca în Netlify.
+6. Rulează `verificaLegatura` (Run). La prima rulare apare autorizarea: Review permissions → alege contul → „Advanced” → „Go to Rentis facturi (unsafe)” → Allow. Ecranul de permisiuni trebuie să spună doar „View your email messages and settings” (citire). Dacă vezi „Read, compose, send, and permanently delete”, NU aproba.
+7. Rulează `ruleazaTest` (trimite cel mult 2 facturi) și verifică în aplicație.
+8. Rulează `instaleazaDeclansator` o singură dată.

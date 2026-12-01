@@ -3,7 +3,7 @@
 // Variabile Netlify: FACTURI_SECRET, ANTHROPIC_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY
 import { timingSafeEqual } from 'node:crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
-import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { getFirestore, FieldValue, FieldPath } from 'firebase-admin/firestore'
 import { extrageDinPdf, normalizeaza, MODEL_IMPLICIT, MODEL_REINCERCARE } from './lib/facturi-extractie.mjs'
 
 const MAX_B64 = 5_000_000
@@ -41,12 +41,23 @@ export const handler = async (event) => {
   if (event.httpMethod !== 'POST' || !egal(h['x-rentis-secret'], process.env.FACTURI_SECRET)) return { statusCode: 401 }
   let p
   try { p = JSON.parse(event.body || '{}') } catch { return { statusCode: 400 } }
-  const pdf = String(p.pdfBase64 || '')
-  if (!pdf || pdf.length > MAX_B64) return { statusCode: 400 }
-
+  let pdf = String(p.pdfBase64 || '')
   let db
   try { init(); db = getFirestore() } catch (e) { console.error(e.message); return { statusCode: 500 } }
-  const meta = { gmailMessageId: p.gmailMessageId || null, atasament: p.numeFisier || null, contGmail: p.contGmail || null }
+
+  // PDF-ul vine fie direct (mic), fie dintr-o coadă temporară scrisă de facturi-coada
+  let coadaRef = null, meta
+  if (p.coadaId) {
+    coadaRef = db.collection('facturi_coada').doc(String(p.coadaId))
+    const c = await coadaRef.get()
+    if (!c.exists) return { statusCode: 404 }
+    const cd = c.data()
+    const parti = await coadaRef.collection('parti').orderBy(FieldPath.documentId()).get()
+    pdf = parti.docs.map((d) => d.data().d).join('')
+    p.numeFisier = cd.numeFisier; p.gmailMessageId = cd.gmailMessageId; p.contGmail = cd.contGmail; p.contextEmail = cd.contextEmail
+  }
+  if (!pdf || pdf.length > MAX_B64) return { statusCode: 400 }
+  meta = { gmailMessageId: p.gmailMessageId || null, atasament: p.numeFisier || null, contGmail: p.contGmail || null }
   const eroare = async (mesaj) => {
     console.error('facturi-primeste:', mesaj)
     try { await db.collection('facturi_erori').add(curat({ ...meta, eroare: String(mesaj).slice(0, 500), la: FieldValue.serverTimestamp() })) } catch {}
@@ -87,5 +98,12 @@ export const handler = async (event) => {
   } catch (e) {
     await eroare(e.message)
     return { statusCode: 500 }
+  } finally {
+    if (coadaRef) { // șterge coada temporară
+      try {
+        const parti = await coadaRef.collection('parti').get()
+        const b = db.batch(); parti.docs.forEach((d) => b.delete(d.ref)); b.delete(coadaRef); await b.commit()
+      } catch {}
+    }
   }
 }
