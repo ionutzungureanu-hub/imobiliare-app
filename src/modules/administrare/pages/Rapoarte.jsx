@@ -11,6 +11,7 @@ import {
 import { fmt } from '../../../shared/utils'
 import RaportVenituri from './RaportVenituri'
 import RaportPortofoliu from './RaportPortofoliu'
+import RaportUtilitati from './RaportUtilitati'
 
 const luna = (offset = 0) => {
   const d = new Date()
@@ -189,6 +190,7 @@ export default function Rapoarte() {
             { key: 'imobil',  icon: 'ti-building', label: 'Consum pe imobil' },
             { key: 'venituri', icon: 'ti-cash',    label: 'Venituri lunare' },
             { key: 'portofoliu', icon: 'ti-chart-pie', label: 'Portofoliu' },
+            { key: 'utilitati', icon: 'ti-bolt', label: 'Istoric utilități' },
           ].map(t => (
             <button key={t.key} onClick={() => setTab(t.key)} style={{
               padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
@@ -203,6 +205,7 @@ export default function Rapoarte() {
 
         {tab === 'venituri' && <RaportVenituri />}
         {tab === 'portofoliu' && <RaportPortofoliu />}
+        {tab === 'utilitati' && <RaportUtilitati />}
 
         {/* ── TAB CLIENT ──────────────────────────────────────── */}
         {tab === 'client' && (
