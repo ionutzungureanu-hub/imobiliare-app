@@ -4,6 +4,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore, FieldValue, FieldPath } from 'firebase-admin/firestore'
+import { salveazaPdf } from './lib/stocare-facturi.mjs'
 import { extrageDinPdf, normalizeaza, MODEL_IMPLICIT, MODEL_REINCERCARE } from './lib/facturi-extractie.mjs'
 
 const MAX_B64 = 5_000_000
@@ -82,6 +83,7 @@ export const handler = async (event) => {
     }
     const loc = await gasesteLoc(db, fact)
     const { id, ...date } = fact
+    const stocat = await salveazaPdf(id, pdf) // PDF-ul original, pentru verificare și audit (null dacă stocarea eșuează)
     const doc = curat({
       ...date,
       imobilId: loc?.imobilId || null,
@@ -91,6 +93,8 @@ export const handler = async (event) => {
       model: r.model,
       extrasLa: FieldValue.serverTimestamp(),
       stareConfirmare: 'neconfirmata',
+      pdfBucket: stocat?.bucket || null,
+      pdfPath: stocat?.path || null,
     })
     try { await db.collection('facturi').doc(id).create(doc) }
     catch (e) { if (e.code === 6 || /ALREADY_EXISTS/.test(e.message)) return { statusCode: 200 }; throw e }

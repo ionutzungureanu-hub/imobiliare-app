@@ -32,9 +32,14 @@ service firebase.storage {
             && request.auth.uid in firestore.get(/databases/(default)/documents/entitati_emitente/$(eid)).data.get('acces', []));
     }
 
-    // Restul fișierelor (documente, contracte, poze): personalul cu acces — fără folderul firmelor
+    // PDF-urile originale ale facturilor de utilități: acces doar prin funcția server (URL semnat)
+    match /facturi_pdf/{file} {
+      allow read, write: if false;
+    }
+
+    // Restul fișierelor (documente, contracte, poze): personalul cu acces — fără folderul firmelor și al facturilor
     match /{allPaths=**} {
-      allow read, write: if !allPaths.matches('documente/entitati/.*') && (isAdminS() || hasAccS());
+      allow read, write: if !allPaths.matches('documente/entitati/.*') && !allPaths.matches('facturi_pdf/.*') && (isAdminS() || hasAccS());
     }
   }
 }

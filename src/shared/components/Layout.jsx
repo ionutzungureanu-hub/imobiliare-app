@@ -3,6 +3,7 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
+import ErrorBoundary from './ErrorBoundary'
 import { getIndexuriPrimite, getCereriPortal } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
@@ -138,7 +139,7 @@ export default function Layout() {
             <GlobalSearch isAdmin={isAdmin} isMobile={isMobile} />
             <div className="topbar-right" id="topbar-actions" />
           </div>
-          <Outlet />
+          <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
         </div>
 
         <nav className="mobile-nav" aria-label="Navigare rapidă">

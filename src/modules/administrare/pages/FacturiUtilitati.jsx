@@ -108,6 +108,17 @@ export default function FacturiUtilitati() {
   const nrNeatribuite = facturi.filter((f) => !f.imobilId).length
   const nrNeconfirmate = facturi.filter((f) => f.stareConfirmare !== 'confirmata').length
 
+  const deschidePdf = async (f) => {
+    try {
+      const idToken = await auth.currentUser.getIdToken()
+      const r = await fetch('/.netlify/functions/facturi-pdf', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, facturaId: f.id }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `Eroare ${r.status}`)
+      window.open(d.url, '_blank', 'noopener')
+    } catch (e) { toast(e.message, 'error') }
+  }
   const confirma = async (f) => {
     try { await confirmaFactura(f.id); setFacturi((x) => x.map((y) => (y.id === f.id ? { ...y, stareConfirmare: 'confirmata' } : y))) }
     catch (e) { toast(mesajEroare(e, 'Confirmare'), 'error') }
@@ -294,6 +305,7 @@ export default function FacturiUtilitati() {
                         </td>
                         <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                           {isAdmin && !f.imobilId && <button className="btn btn-primary btn-sm" onClick={() => setAtribuie({ f, imobilId: '', spatiuId: '', memoreaza: true })}>Atribuie</button>}
+                          {f.pdfPath && <button className="btn btn-ghost btn-sm" title="Deschide factura originală (PDF)" onClick={() => deschidePdf(f)}><i className="ti ti-file-type-pdf" /></button>}
                           {!conf && f.imobilId && <button className="btn btn-ghost btn-sm" onClick={() => confirma(f)}><i className="ti ti-check" /> Confirmă</button>}
                         </td>
                       </tr>

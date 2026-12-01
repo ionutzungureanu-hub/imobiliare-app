@@ -12,6 +12,29 @@
 //   FIREBASE_API_KEY opțional (se folosește VITE_FIREBASE_API_KEY dacă lipsește)
 
 import nodemailer from 'nodemailer'
+import { initializeApp, cert, getApps } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+
+// Plafon de trimitere pe utilizator și pe zi (destinatari). Se poate schimba din Netlify: EMAIL_LIMITA_ZI
+const LIMITA_ZI = Number(process.env.EMAIL_LIMITA_ZI) || 150
+const initFirebase = () => {
+  if (getApps().length) return
+  const { FIREBASE_PROJECT_ID: projectId, FIREBASE_CLIENT_EMAIL: clientEmail, FIREBASE_PRIVATE_KEY: key } = process.env
+  if (!projectId || !clientEmail || !key) throw new Error('config')
+  initializeApp({ credential: cert({ projectId, clientEmail, privateKey: key.replace(/\\n/g, '\n') }) })
+}
+// Rezervă `n` trimiteri din plafonul zilnic; false dacă s-ar depăși
+async function rezerva(uid, n) {
+  const db = getFirestore()
+  const ref = db.doc(`rate_email/${uid}_${new Date().toISOString().slice(0, 10)}`)
+  return db.runTransaction(async (t) => {
+    const cur = (await t.get(ref)).data()?.trimise || 0
+    if (cur + n > LIMITA_ZI) return false
+    t.set(ref, { uid, trimise: cur + n, ultima: FieldValue.serverTimestamp() }, { merge: true })
+    return true
+  })
+}
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
@@ -23,15 +46,20 @@ export const handler = async (event) => {
   let p
   try { p = JSON.parse(event.body || '{}') } catch { return json(400, { error: 'Cerere invalidă.' }) }
 
-  // 1) Verifică utilizatorul (token Firebase)
-  const fbKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY
-  if (!fbKey || !p.idToken) return json(401, { error: 'Neautentificat.' })
+  // 1) Verifică utilizatorul: token Firebase valid + cont activ + rol cu acces (admin sau persoană cu acces pe imobile)
+  let uid
   try {
-    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${fbKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: p.idToken }),
-    })
-    if (!r.ok) return json(401, { error: 'Sesiune invalidă. Autentifică-te din nou.' })
-  } catch { return json(502, { error: 'Nu am putut verifica autentificarea.' }) }
+    initFirebase()
+    const dec = await getAuth().verifyIdToken(String(p.idToken || ''))
+    uid = dec.uid
+    const db = getFirestore()
+    const [prof, acc] = await Promise.all([db.doc(`users/${uid}`).get(), db.doc(`acces/${uid}`).get()])
+    if (!prof.exists || prof.data().activ === false) return json(403, { error: 'Cont inactiv.' })
+    if (prof.data().rol !== 'admin' && !acc.exists) return json(403, { error: 'Nu ai drept de trimitere e-mail.' })
+  } catch (e) {
+    if (e?.message === 'config') return json(500, { error: 'Lipsesc variabilele Firebase din Netlify.' })
+    return json(401, { error: 'Sesiune invalidă. Autentifică-te din nou.' })
+  }
 
   const smtpUser = (process.env.SMTP_USER || '').trim().toLowerCase()
   const smtpPass = process.env.SMTP_PASS || ''
@@ -59,6 +87,9 @@ export const handler = async (event) => {
 
   const to = (Array.isArray(p.to) ? p.to : []).map(curata).filter(a => EMAIL_RE.test(a))
   if (!to.length || to.length > 5) return json(400, { error: 'Destinatari invalizi (1–5 adrese).' })
+  try {
+    if (!(await rezerva(uid, to.length))) return json(429, { error: `Ai atins plafonul zilnic de ${LIMITA_ZI} destinatari. Încearcă mâine sau cere administratorului să-l mărească.` })
+  } catch (e) { console.error('rate_email:', e.message); return json(503, { error: 'Nu am putut verifica plafonul de trimitere.' }) }
   const subject = curata(p.subject).slice(0, 200)
   if (!subject) return json(400, { error: 'Subiect lipsă.' })
   const html = String(p.html || '')
