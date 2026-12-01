@@ -1,0 +1,306 @@
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import Topbar from '../../../shared/components/Topbar'
+import { useToast } from '../../../shared/components/Toast'
+import { useAuth } from '../../../shared/context/AuthContext'
+import { useImobile } from '../../../shared/hooks/useImobile'
+import { auth } from '../../../shared/firebase/config'
+import {
+  getFacturiUtilitati, confirmaFactura, updateFacturaUtilitati, getRulareFacturi, addLocConsum,
+} from '../../../shared/firebase/firestore'
+import { mesajEroare } from '../../../shared/utils/eroare'
+import { CATEGORII } from './LocuriConsum'
+
+const nf = (v, z = 2) => (v === null || v === undefined || v === '' || isNaN(v) ? '–' : Number(v).toLocaleString('ro-RO', { minimumFractionDigits: 0, maximumFractionDigits: z }))
+const zi = (iso) => (iso ? iso.split('-').reverse().join('.') : '–')
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const PRESETURI = [
+  { k: '40', et: 'Ultimele 40 de zile' },
+  { k: 'luna', et: 'Luna aceasta' },
+  { k: 'luna_trecuta', et: 'Luna trecută' },
+  { k: 'interval', et: 'Interval ales' },
+]
+const perioadaPreset = (k) => {
+  const acum = new Date()
+  if (k === 'luna') return { de: iso(new Date(acum.getFullYear(), acum.getMonth(), 1)), pana: iso(acum) }
+  if (k === 'luna_trecuta') return { de: iso(new Date(acum.getFullYear(), acum.getMonth() - 1, 1)), pana: iso(new Date(acum.getFullYear(), acum.getMonth(), 0)) }
+  const d = new Date(acum); d.setDate(d.getDate() - 40)
+  return { de: iso(d), pana: iso(acum) }
+}
+const esteCorectie = (f) => f.tipFactura === 'regularizare' || f.tipFactura === 'storno'
+const deVerificat = (f) => f.validare?.stare !== 'OK'
+
+export default function FacturiUtilitati() {
+  const toast = useToast()
+  const { isAdmin } = useAuth()
+  const { imobile, spatii } = useImobile()
+  const [facturi, setFacturi] = useState([])
+  const [incarc, setIncarc] = useState(true)
+  const [fImobil, setFImobil] = useState('')
+  const [fCateg, setFCateg] = useState('')
+  const [fStare, setFStare] = useState('')
+  const [fDe, setFDe] = useState('')
+  const [fPana, setFPana] = useState('')
+  const [deschis, setDeschis] = useState(null)
+  const [atribuie, setAtribuie] = useState(null) // { f, imobilId, spatiuId, memoreaza }
+  const [salv, setSalv] = useState(false)
+
+  // import
+  const [preset, setPreset] = useState('40')
+  const [imp, setImp] = useState(() => perioadaPreset('40'))
+  const [rulare, setRulare] = useState(null)
+  const timer = useRef(null)
+
+  const incarca = async () => {
+    setIncarc(true)
+    try { setFacturi(await getFacturiUtilitati()) } catch (e) { toast(mesajEroare(e, 'Încărcare facturi'), 'error') }
+    setIncarc(false)
+  }
+  useEffect(() => { if (imobile.length || isAdmin) incarca(); else setIncarc(false) }, [imobile.length])
+  useEffect(() => () => clearInterval(timer.current), [])
+
+  const numeImobil = (id) => imobile.find((i) => i.id === id)?.nume
+  const numeSpatiu = (id) => spatii.find((s) => s.id === id)?.denumire
+
+  const lista = useMemo(() => facturi
+    .filter((f) => !fImobil || f.imobilId === fImobil)
+    .filter((f) => !fCateg || f.tipServiciu === fCateg)
+    .filter((f) => !fDe || (f.dataEmitere || '') >= fDe)
+    .filter((f) => !fPana || (f.dataEmitere || '') <= fPana)
+    .filter((f) => {
+      if (fStare === 'de_verificat') return deVerificat(f) && f.stareConfirmare !== 'confirmata'
+      if (fStare === 'neatribuite') return !f.imobilId
+      if (fStare === 'neconfirmate') return f.stareConfirmare !== 'confirmata'
+      return true
+    })
+    .sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || ''))), [facturi, fImobil, fCateg, fStare, fDe, fPana])
+
+  const nrVerificat = facturi.filter((f) => deVerificat(f) && f.stareConfirmare !== 'confirmata').length
+  const nrNeatribuite = facturi.filter((f) => !f.imobilId).length
+  const nrNeconfirmate = facturi.filter((f) => f.stareConfirmare !== 'confirmata').length
+
+  const confirma = async (f) => {
+    try { await confirmaFactura(f.id); setFacturi((x) => x.map((y) => (y.id === f.id ? { ...y, stareConfirmare: 'confirmata' } : y))) }
+    catch (e) { toast(mesajEroare(e, 'Confirmare'), 'error') }
+  }
+  const confirmaOk = async () => {
+    const de = lista.filter((f) => !deVerificat(f) && f.stareConfirmare !== 'confirmata' && f.imobilId)
+    if (!de.length) return toast('Nu sunt facturi OK neconfirmate în lista curentă.', 'error')
+    if (!window.confirm(`Confirmi ${de.length} facturi cu validare OK?`)) return
+    try { for (const f of de) await confirmaFactura(f.id); toast(`${de.length} facturi confirmate.`); await incarca() }
+    catch (e) { toast(mesajEroare(e, 'Confirmare'), 'error') }
+  }
+
+  const salveazaAtribuire = async () => {
+    const { f, imobilId, spatiuId, memoreaza } = atribuie
+    if (!imobilId) return toast('Alege imobilul.', 'error')
+    setSalv(true)
+    try {
+      let locConsumId = f.locConsumId || null
+      if (memoreaza) {
+        const cod = f.locConsum?.cod || '', pod = f.locConsum?.pod || ''
+        if (!cod && !pod && !f.codClient) toast('Factura nu are cod de loc de consum/POD/client: nu pot memora legătura.', 'error')
+        else {
+          const ref = await addLocConsum({
+            imobilId, spatiuId: spatiuId || '', categorie: f.tipServiciu === 'altul' ? 'energie' : f.tipServiciu, furnizor: (f.furnizor || '').split(' ')[0],
+            codLocConsum: cod, pod, codClient: f.codClient || '', nrContract: '', titular: f.titular || '', adresa: f.locConsum?.adresa || '', observatii: 'Creat din factura ' + f.id, activ: true,
+          })
+          locConsumId = ref.id
+        }
+      }
+      await updateFacturaUtilitati(f.id, { imobilId, spatiuId: spatiuId || null, locConsumId })
+      toast('Factură atribuită.'); setAtribuie(null); await incarca()
+    } catch (e) { toast(mesajEroare(e, 'Atribuire'), 'error') }
+    setSalv(false)
+  }
+
+  // ── import din Gmail (doar admin) ──
+  const alegePreset = (k) => { setPreset(k); if (k !== 'interval') setImp(perioadaPreset(k)) }
+  const urmareste = (id) => {
+    clearInterval(timer.current)
+    let erori = 0
+    timer.current = setInterval(async () => {
+      try {
+        const r = await getRulareFacturi(id)
+        if (r) setRulare(r)
+        if (r && r.stare !== 'in_curs') {
+          clearInterval(timer.current)
+          setTimeout(incarca, 4000) // lasă timp procesării Claude
+          setTimeout(incarca, 20000)
+        }
+      } catch { if (++erori > 5) clearInterval(timer.current) }
+    }, 3000)
+  }
+  const importa = async () => {
+    if (!imp.de || !imp.pana || imp.de > imp.pana) return toast('Alege o perioadă validă.', 'error')
+    setRulare({ stare: 'in_curs', trimise: 0, sarite: 0, erori: 0, pornire: true })
+    try {
+      const idToken = await auth.currentUser.getIdToken()
+      const r = await fetch('/.netlify/functions/facturi-ruleaza', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken, de: imp.de, pana: imp.pana }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) {
+        if (r.status === 409 && d.id) { urmareste(d.id); return toast(d.error, 'error') }
+        throw new Error(d.error || `Eroare ${r.status}`)
+      }
+      urmareste(d.id)
+    } catch (e) { setRulare({ stare: 'eroare', mesaj: e.message }) }
+  }
+
+  const th = { textAlign: 'left', whiteSpace: 'nowrap' }
+  const chip = (activ) => ({ cursor: 'pointer', padding: '4px 10px', borderRadius: 14, border: '1px solid #ccc', background: activ ? '#1f3a5f' : '#fff', color: activ ? '#fff' : '#333', fontSize: 13 })
+  const categ = (k) => CATEGORII.find((c) => c.k === k)
+
+  return (
+    <>
+      <Topbar title="Facturi utilități (e-mail)" subtitle="Facturi primite pe e-mail, citite automat și validate">
+        <button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button>
+      </Topbar>
+      <div className="content">
+        {isAdmin && (
+          <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}><i className="ti ti-mail-down" /> Importă facturi din e-mail</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select value={preset} onChange={(e) => alegePreset(e.target.value)}>
+                {PRESETURI.map((p) => <option key={p.k} value={p.k}>{p.et}</option>)}
+              </select>
+              <input type="date" value={imp.de} disabled={preset !== 'interval'} onChange={(e) => setImp((x) => ({ ...x, de: e.target.value }))} />
+              <span>–</span>
+              <input type="date" value={imp.pana} disabled={preset !== 'interval'} onChange={(e) => setImp((x) => ({ ...x, pana: e.target.value }))} />
+              <button className="btn btn-primary btn-sm" disabled={rulare?.stare === 'in_curs'} onClick={importa}>
+                <i className="ti ti-download" /> {rulare?.stare === 'in_curs' ? 'Se importă…' : 'Importă acum'}
+              </button>
+            </div>
+            <div style={{ color: '#777', fontSize: 12, marginTop: 6 }}>
+              Se caută în căsuța utilitatioasiu@gmail.com e-mailurile de la furnizori din perioadă. Facturile deja importate nu se dublează. Importul automat rulează oricum zilnic la 07:00.
+            </div>
+            {rulare && (
+              <div style={{ marginTop: 10, padding: 10, borderRadius: 6, background: rulare.stare === 'eroare' ? '#fdecea' : rulare.stare === 'terminat' ? '#e8f5e9' : '#eef3fa', fontSize: 13 }}>
+                {rulare.stare === 'in_curs' && <>⏳ În curs… trimise la procesare: <b>{rulare.trimise || 0}</b>, deja importate: {rulare.sarite || 0}{rulare.erori ? `, erori: ${rulare.erori}` : ''}</>}
+                {rulare.stare === 'terminat' && <>✅ Gata. Trimise la procesare: <b>{rulare.trimise}</b>, deja importate: {rulare.sarite}{rulare.erori ? `, erori: ${rulare.erori}` : ''}. Lista se actualizează în câteva secunde.</>}
+                {rulare.stare === 'eroare' && <>❌ {rulare.mesaj || 'Eroare la import.'}{rulare.trimise ? ` (trimise înainte de eroare: ${rulare.trimise})` : ''}</>}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <span style={chip(!fStare)} onClick={() => setFStare('')}>Toate ({facturi.length})</span>
+          <span style={chip(fStare === 'de_verificat')} onClick={() => setFStare('de_verificat')}>⚠ De verificat ({nrVerificat})</span>
+          <span style={chip(fStare === 'neconfirmate')} onClick={() => setFStare('neconfirmate')}>Neconfirmate ({nrNeconfirmate})</span>
+          {isAdmin && <span style={chip(fStare === 'neatribuite')} onClick={() => setFStare('neatribuite')}>Fără imobil ({nrNeatribuite})</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+          <select value={fImobil} onChange={(e) => setFImobil(e.target.value)}>
+            <option value="">Toate imobilele</option>
+            {imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
+          </select>
+          <select value={fCateg} onChange={(e) => setFCateg(e.target.value)}>
+            <option value="">Toate serviciile</option>
+            {CATEGORII.map((c) => <option key={c.k} value={c.k}>{c.et}</option>)}
+          </select>
+          <label style={{ fontSize: 13 }}>Emise între <input type="date" value={fDe} onChange={(e) => setFDe(e.target.value)} /> și <input type="date" value={fPana} onChange={(e) => setFPana(e.target.value)} /></label>
+          <button className="btn btn-ghost btn-sm" onClick={confirmaOk}><i className="ti ti-checks" /> Confirmă toate cele OK</button>
+        </div>
+
+        <div className="card" style={{ overflowX: 'auto' }}>
+          {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
+            <div className="empty"><i className="ti ti-mail-opened" /><p>Nicio factură pentru filtrele alese.</p></div>
+          ) : (
+            <table>
+              <thead><tr>
+                <th style={th}>Emisă</th><th style={th}>Furnizor</th><th style={th}>Serviciu</th><th style={th}>Imobil / spațiu</th>
+                <th style={th}>Nr. factură</th><th style={th}>Perioadă</th><th style={th}>Index vechi → nou</th>
+                <th style={th}>Consum</th><th style={th}>Preț</th><th style={th}>Total (lei)</th><th style={th}>Stare</th><th />
+              </tr></thead>
+              <tbody>
+                {lista.map((f) => {
+                  const ver = deVerificat(f)
+                  const conf = f.stareConfirmare === 'confirmata'
+                  const open = deschis === f.id
+                  return (
+                    <Fragment key={f.id}>
+                      <tr onClick={() => setDeschis(open ? null : f.id)} style={{ cursor: 'pointer', background: ver && !conf ? '#fffaf0' : undefined }}>
+                        <td>{zi(f.dataEmitere)}</td>
+                        <td>{f.furnizor || '–'}</td>
+                        <td><i className={`ti ${categ(f.tipServiciu)?.ic || 'ti-file'}`} /> {categ(f.tipServiciu)?.et || f.tipServiciu || '–'}{esteCorectie(f) && <span className="badge badge-amber" style={{ marginLeft: 6 }}>{f.tipFactura}</span>}</td>
+                        <td>{f.imobilId ? <>{numeImobil(f.imobilId) || '?'}<div style={{ fontSize: 12, color: '#777' }}>{numeSpatiu(f.spatiuId) || 'Întreg imobilul'}</div></> : <span className="badge badge-red">Neatribuită</span>}</td>
+                        <td>{[f.serie, f.nrFactura].filter(Boolean).join(' ') || f.idFactura || '–'}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{zi(f.perioadaDe)} – {zi(f.perioadaPana)}</td>
+                        <td>{f.indexVechi != null || f.indexNou != null ? `${nf(f.indexVechi, 0)} → ${nf(f.indexNou, 0)}` : '–'}</td>
+                        <td>{nf(f.consum)} {f.unitateConsum || ''}{f.tipServiciu === 'gaz' && f.consumKwh != null && <div style={{ fontSize: 12, color: '#777' }}>{nf(f.consumKwh)} kWh</div>}</td>
+                        <td>{f.pretFinalCuTva != null ? `${nf(f.pretFinalCuTva, 5)} ${f.unitatePret || ''}` : '–'}</td>
+                        <td style={{ textAlign: 'right' }}><b>{nf(f.totalCuTva)}</b></td>
+                        <td>
+                          {conf ? <span className="badge badge-green">Confirmată</span> : ver ? <span className="badge badge-amber" title={(f.validare?.motive || []).join('\n')}>De verificat</span> : <span className="badge badge-blue">OK</span>}
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                          {isAdmin && !f.imobilId && <button className="btn btn-primary btn-sm" onClick={() => setAtribuie({ f, imobilId: '', spatiuId: '', memoreaza: true })}>Atribuie</button>}
+                          {!conf && f.imobilId && <button className="btn btn-ghost btn-sm" onClick={() => confirma(f)}><i className="ti ti-check" /> Confirmă</button>}
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr><td colSpan={12} style={{ background: '#f8f9fb', fontSize: 13 }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8, padding: 6 }}>
+                            <div><b>Scadență:</b> {zi(f.scadenta)}</div>
+                            <div><b>Loc consum:</b> {f.locConsum?.cod || f.locConsum?.pod || '–'}</div>
+                            <div><b>Adresă:</b> {f.locConsum?.adresa || '–'}</div>
+                            <div><b>Cod client:</b> {f.codClient || '–'}</div>
+                            <div><b>Total fără TVA:</b> {nf(f.totalFaraTva)}</div>
+                            <div><b>Preț energie fără TVA:</b> {f.pretEnergieFaraTva != null ? nf(f.pretEnergieFaraTva, 5) : '–'}</div>
+                            {f.tipServiciu === 'gaz' && <div><b>PCS:</b> {f.pcs ?? '–'}</div>}
+                            <div><b>Fișier:</b> {f.atasament || '–'}</div>
+                            <div><b>Model:</b> {f.model || '–'}</div>
+                            {f.observatii && <div style={{ gridColumn: '1/-1' }}><b>Observații:</b> {f.observatii}</div>}
+                            {(f.validare?.motive || []).length > 0 && <div style={{ gridColumn: '1/-1', color: '#a15c00' }}><b>De verificat:</b> {f.validare.motive.join(' · ')}</div>}
+                          </div>
+                        </td></tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {atribuie && (
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setAtribuie(null)}>
+          <div className="modal-box" style={{ width: 520, maxWidth: '96vw' }}>
+            <div className="modal-head">
+              <h3>Atribuie factura unui imobil</h3>
+              <button className="modal-close" onClick={() => setAtribuie(null)}><i className="ti ti-x" /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize: 13, color: '#555' }}>
+                {atribuie.f.furnizor} · {atribuie.f.locConsum?.adresa || atribuie.f.locConsum?.cod || atribuie.f.codClient || '—'} · {nf(atribuie.f.totalCuTva)} lei
+              </p>
+              <div className="form-group">
+                <label>Imobil</label>
+                <select value={atribuie.imobilId} onChange={(e) => setAtribuie((a) => ({ ...a, imobilId: e.target.value, spatiuId: '' }))}>
+                  <option value="">— alege —</option>{imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Spațiu (opțional)</label>
+                <select value={atribuie.spatiuId} onChange={(e) => setAtribuie((a) => ({ ...a, spatiuId: e.target.value }))}>
+                  <option value="">Întreg imobilul</option>
+                  {spatii.filter((s) => s.imobilId === atribuie.imobilId).map((s) => <option key={s.id} value={s.id}>{s.denumire}</option>)}
+                </select>
+              </div>
+              <label style={{ fontSize: 13 }}>
+                <input type="checkbox" checked={atribuie.memoreaza} onChange={(e) => setAtribuie((a) => ({ ...a, memoreaza: e.target.checked }))} /> Memorează locul de consum (facturile viitoare se leagă automat)
+              </label>
+            </div>
+            <div className="modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: 12 }}>
+              <button className="btn btn-ghost" onClick={() => setAtribuie(null)}>Renunță</button>
+              <button className="btn btn-primary" disabled={salv} onClick={salveazaAtribuire}>{salv ? 'Se salvează…' : 'Salvează'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

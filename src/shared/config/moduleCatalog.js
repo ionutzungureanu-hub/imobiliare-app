@@ -18,6 +18,7 @@ export const MODULE = [
   { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri'], icon: 'ti-bolt', label: '1 · Citire indexuri', scurt: 'Citire', section: 'Ciclul lunar', badge: 'indexuri', def: { d: true, m: true, h: true } },
   { key: 'nota',        to: '/nota-administratie', paths: ['/nota-administratie'], icon: 'ti-droplet', label: '2 · Notă apă bloc', section: 'Ciclul lunar', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: '3 · Facturare', section: 'Ciclul lunar', def: { d: true, m: false, h: true } },
+  { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi utilități (e-mail)', scurt: 'Utilități', section: 'Ciclul lunar', def: { d: true, m: false, h: false } },
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-file-import', label: 'Furnizori (facturi primite)', section: 'Ciclul lunar', adminOnly: true, inMeniu: false, def: { d: true, m: false, h: true } },
   // Nota de calcul: pe desktop face parte din Facturi; pe mobil e pagină separată (bara de jos)
   { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Ciclul lunar', inMeniu: false, def: { d: true, m: true, h: true } },

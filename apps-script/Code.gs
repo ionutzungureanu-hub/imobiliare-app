@@ -21,9 +21,19 @@ function verificaLegatura() {
   if (r.getResponseCode() !== 200) throw new Error('Legătura a eșuat: ' + r.getContentText());
 }
 
-function _interogare() {
+function _zi(iso, plus) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return null;
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + (plus || 0)));
+  return Utilities.formatDate(d, 'UTC', 'yyyy/MM/dd');
+}
+function _interogare(opt) {
   var de = EXPEDITORI.map(function (d) { return 'from:' + d; }).join(' OR ');
-  return 'has:attachment filename:pdf newer_than:' + ZILE_ISTORIC + 'd (' + de + ')';
+  var perioada = 'newer_than:' + ZILE_ISTORIC + 'd';
+  if (opt && opt.de && opt.pana && _zi(opt.de, 0) && _zi(opt.pana, 1)) {
+    perioada = 'after:' + _zi(opt.de, 0) + ' before:' + _zi(opt.pana, 1); // „before" e exclusiv → +1 zi
+  }
+  return 'has:attachment filename:pdf ' + perioada + ' (' + de + ')';
 }
 function _ignorat(subiect) {
   var s = (subiect || '').toLowerCase();
@@ -54,13 +64,25 @@ function _dateBase64(data) {
   return Utilities.base64Encode(data);
 }
 
-function _ruleaza(limita) {
-  verificaLegatura();
+function _mesajeGmail(q) {
+  var toate = [], token = null, pagini = 0;
+  do {
+    var opt = { q: q, maxResults: 100 };
+    if (token) opt.pageToken = token;
+    var l = Gmail.Users.Messages.list('me', opt);
+    toate = toate.concat(l.messages || []);
+    token = l.nextPageToken; pagini++;
+  } while (token && pagini < 5);
+  return toate;
+}
+
+function _ruleaza(limita, opt) {
+  opt = opt || {};
+  if (!opt.faraPing) verificaLegatura();
   var props = PropertiesService.getScriptProperties();
   var cont = Gmail.Users.getProfile('me').emailAddress;
   var trimise = 0, sarite = 0, erori = 0, pageToken = null;
-  var lista = Gmail.Users.Messages.list('me', { q: _interogare(), maxResults: 60 });
-  var mesaje = lista.messages || [];
+  var mesaje = _mesajeGmail(_interogare(opt));
   for (var i = 0; i < mesaje.length; i++) {
     var msg = Gmail.Users.Messages.get('me', mesaje[i].id, { format: 'full' });
     var subiect = _antet(msg, 'subject');
@@ -71,7 +93,7 @@ function _ruleaza(limita) {
       var cheie = 'p_' + msg.id + '_' + k;
       if (props.getProperty(cheie)) { sarite++; continue; }
       if (part.body.size > MAX_BYTES) { props.setProperty(cheie, 'prea_mare'); continue; }
-      if (trimise >= limita) { Logger.log('Limită atinsă. Trimise: ' + trimise + ', deja trimise: ' + sarite + ', erori: ' + erori); return; }
+      if (trimise >= limita) { Logger.log('Limită atinsă. Trimise: ' + trimise + ', deja trimise: ' + sarite + ', erori: ' + erori); return { trimise: trimise, sarite: sarite, erori: erori, ramase: true }; }
       var att = Gmail.Users.Messages.Attachments.get('me', msg.id, part.body.attachmentId);
       var corp = {
         pdfBase64: _dateBase64(att.data),
@@ -90,6 +112,22 @@ function _ruleaza(limita) {
     }
   }
   Logger.log('Trimise: ' + trimise + ', deja trimise: ' + sarite + ', erori: ' + erori);
+  return { trimise: trimise, sarite: sarite, erori: erori, ramase: false };
+}
+
+// Apelat din Rentis (butonul „Importă facturi acum"), prin Netlify. Publicat ca Web App.
+function doPost(e) {
+  var raspuns = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  try {
+    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var secret = _prop('RENTIS_SECRET');
+    if (!secret || b.secret !== secret) return raspuns({ ok: false, eroare: 'neautorizat' });
+    var r = _ruleaza(Math.min(+b.limita || 15, 25), { de: b.de, pana: b.pana, faraPing: true });
+    r.ok = true;
+    return raspuns(r);
+  } catch (err) {
+    return raspuns({ ok: false, eroare: String(err && err.message || err) });
+  }
 }
 
 function ruleaza() { _ruleaza(MAX_PE_RULARE); }

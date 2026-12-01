@@ -25,3 +25,11 @@
 6. Rulează `verificaLegatura` (Run). La prima rulare apare autorizarea: Review permissions → alege contul → „Advanced” → „Go to Rentis facturi (unsafe)” → Allow. Ecranul de permisiuni trebuie să spună doar „View your email messages and settings” (citire). Dacă vezi „Read, compose, send, and permanently delete”, NU aproba.
 7. Rulează `ruleazaTest` (trimite cel mult 2 facturi) și verifică în aplicație.
 8. Rulează `instaleazaDeclansator` o singură dată.
+
+## D. Import din aplicație (butonul „Importă acum")
+1. În Apps Script: înlocuiește Code.gs și appsscript.json cu cele noi, salvează.
+2. **Deploy → New deployment → Web app** · Execute as: **Me** · Who has access: **Anyone** → Deploy. Aprobă permisiunile (doar citire Gmail). Copiază **Web app URL** (se termină cu `/exec`).
+3. Netlify → Environment variables → adaugă `APPS_SCRIPT_URL` = acel URL. Redeploy.
+4. Publică `firestore.rules` în Firebase.
+5. Rentis → Ciclul lunar → „Facturi utilități (e-mail)" → alege perioada → „Importă acum".
+La modificări ulterioare ale Code.gs: Deploy → Manage deployments → editează → Version: New version.

@@ -219,6 +219,17 @@ export const updateLocConsum = async (id, data) =>
 export const deleteLocConsum = async (id) =>
   deleteDoc(doc(db, 'locuri_consum', id))
 
+// ── FACTURI DE UTILITĂȚI (primite pe e-mail, scrise de server) ──
+export const getFacturiUtilitati = async (imobilId = null) => scoped('facturi', [], imobilId)
+export const updateFacturaUtilitati = async (id, data) =>
+  updateDoc(doc(db, 'facturi', id), stripUndefined(data))
+export const confirmaFactura = async (id) =>
+  updateDoc(doc(db, 'facturi', id), { stareConfirmare: 'confirmata', confirmatLa: serverTimestamp(), confirmatDe: auth.currentUser?.email || null })
+export const getRulareFacturi = async (id) => {
+  const s = await getDoc(doc(db, 'facturi_rulari', id))
+  return s.exists() ? { id: s.id, ...s.data() } : null
+}
+
 // ── CONTOARE ───────────────────────────────────────────────────
 export const getContoare = async (spatiuId) => scoped('contoare', [where('spatiuId', '==', spatiuId)])
 export const deleteContor = async (id) =>
