@@ -6,3 +6,9 @@ const cazuri = [
   ['Premier cu consum greșit', { furnizor:'Premier Energy', tipServiciu:'energie', serie:'AV', nrFactura:'1', dataEmitere:'2024-09-13', indexVechi:4060, indexNou:4327, consum:276, unitateConsum:'kWh', totalCuTva:29.86, siguranta:'mare' }, 'de_verificat'],
 ];
 for (const [n, f, asteptat] of cazuri) { const o = normalizeaza(f); console.log(n.padEnd(26), o.id.padEnd(28), o.validare.stare.padEnd(12), o.validare.motive.join(' | '), ' [așteptat:', asteptat + ']'); }
+// Nova: MWh + lei/MWh + indexuri cu punct de mii citite ca zecimale
+const nova = normalizeaza({ furnizor:'Nova Power & Gas', tipServiciu:'energie', serie:'NPE', nrFactura:'226341067', dataEmitere:'2026-11-17', indexVechi:70.321, indexNou:77.198, consum:2.071, unitateConsum:'MWh', unitatePret:'lei/MWh', pretFinalCuTva:1641.69, totalCuTva:3400, siguranta:'mare' });
+console.log('Nova', nova.consum, nova.unitateConsum, nova.pretFinalCuTva, nova.unitatePret, nova.indexVechi, nova.indexNou, nova.validare);
+// Nova cumulată: măsurat 6877 kWh (index), facturat net 2071 kWh
+const nova2 = normalizeaza({ furnizor:'Nova Power & Gas', tipServiciu:'energie', serie:'NPE', nrFactura:'226341067', dataEmitere:'2026-11-17', indexVechi:70321, indexNou:77198, consum:2.071, consumMasurat:6.877, unitateConsum:'MWh', unitatePret:'lei/MWh', pretFinalCuTva:1641.69, totalCuTva:3400, siguranta:'mare' });
+console.log('Nova cumulată', nova2.consum, nova2.consumMasurat, nova2.indexVechi, nova2.indexNou, nova2.validare.stare, nova2.validare.motive);

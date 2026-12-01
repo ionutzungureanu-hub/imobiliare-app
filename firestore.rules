@@ -1,4 +1,4 @@
-rules_version = '2';
+commit & pushrules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -77,6 +77,18 @@ service cloud.firestore {
       allow create: if wr(2);
       allow update: if rd(2) && wr(2);
       allow delete: if rd(2);
+    }
+    match /locuri_consum/{id} {
+      allow read:   if rd(1);
+      allow create: if wr(2);
+      allow update: if rd(2) && wr(2);
+      allow delete: if rd(3);
+    }
+    // Facturi de utilități extrase din email: scrise DOAR de funcția server (Admin SDK); citite de cei cu acces la imobil.
+    // Facturile fără imobil recunoscut (imobilId null) sunt vizibile doar administratorului.
+    match /facturi/{id} {
+      allow read:  if isAdmin() || (resource.data.imobilId is string && nivel(resource.data.imobilId) >= 1);
+      allow write: if false;
     }
     match /citiri/{id} {
       allow read:   if rd(1);

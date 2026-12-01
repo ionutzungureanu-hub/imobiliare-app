@@ -32,6 +32,7 @@ const PortalChiriasi                                 = lazy(() => import('./modu
 // ── Modul Facturare (lazy-loaded) ──────────────────────────────
 const Facturi                = lazy(() => import('./modules/facturare/pages/Facturi'))
 const EntitatiEmitente           = lazy(() => import('./modules/facturare/pages/EntitatiEmitente'))
+const LocuriConsum = lazy(() => import('./modules/administrare/pages/LocuriConsum'))
 const FacturiTest = lazy(() => import('./modules/administrare/pages/FacturiTest'))
 const IstoricModificari          = lazy(() => import('./modules/administrare/pages/IstoricVerificare'))
 const RegistruFirme              = lazy(() => import('./modules/administrare/pages/RegistruFirme'))
@@ -107,6 +108,7 @@ export default function App() {
               <Route path="emite"            element={<Garda k="facturi"><RedirectFacturi tab="chirie" /></Garda>} />
               <Route path="emite-utilitati"  element={<Garda k="facturi"><RedirectFacturi tab="utilitati" /></Garda>} />
               <Route path="emise"            element={<Garda k="facturi"><RedirectFacturi tab="istoric" /></Garda>} />
+              <Route path="locuri-consum"    element={<Garda k="locuri_consum"><LocuriConsum /></Garda>} />
               <Route path="facturi-test"     element={<Garda k="facturi_test"><FacturiTest /></Garda>} />
               <Route path="audit"            element={<Garda k="audit"><IstoricModificari /></Garda>} />
               <Route path="firme"            element={<Garda k="firme"><RegistruFirme /></Garda>} />

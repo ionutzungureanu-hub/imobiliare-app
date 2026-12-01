@@ -10,6 +10,7 @@ export const MODULE = [
 
   { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Clienți', scurt: 'Clienți', section: 'Portofoliu', def: { d: true, m: true, h: true } },
   { key: 'spatii',      to: '/spatii',             paths: ['/spatii'], icon: 'ti-building', label: 'Imobile și spații', section: 'Portofoliu', def: { d: true, m: false, h: true } },
+  { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Portofoliu', def: { d: true, m: false, h: false } },
   { key: 'contracte',   to: '/contracte',          paths: ['/contracte'], icon: 'ti-file-text', label: 'Contracte', section: 'Portofoliu', def: { d: true, m: false, h: true } },
   { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Chiriași', def: { d: true, m: false, h: false } },
   { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Chiriași', badge: 'cereri', def: { d: true, m: true, h: true } },

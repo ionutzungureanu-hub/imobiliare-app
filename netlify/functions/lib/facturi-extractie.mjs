@@ -28,8 +28,11 @@ export const SCHEMA_EXTRAGERE = {
     indexVechi: { type: ['number', 'null'] },
     indexNou: { type: ['number', 'null'] },
     tipIndex: { type: ['string', 'null'], enum: ['citit', 'autocitit', 'estimat', null] },
-    consum: { type: ['number', 'null'], description: 'kWh pentru energie; mc pentru gaz/apă' },
-    unitateConsum: { type: ['string', 'null'], enum: ['kWh', 'mc', null] },
+    consum: { type: ['number', 'null'], description: 'cantitatea FACTURATĂ NET (după stornări din aceeași factură): kWh energie; mc gaz/apă' },
+    consumMasurat: { type: ['number', 'null'], description: 'cantitatea măsurată de contor în perioadă (din indexuri), dacă diferă de cea facturată net; altfel null' },
+    unitateConsum: { type: ['string', 'null'], enum: ['kWh', 'MWh', 'mc', null], description: 'unitatea EXACT cum apare pe factură (MWh rămâne MWh)' },
+    unitateIndex: { type: ['string', 'null'], enum: ['kWh', 'MWh', 'mc', null] },
+    unitatePret: { type: ['string', 'null'], enum: ['lei/kWh', 'lei/MWh', 'lei/mc', null], description: 'unitatea prețurilor, exact ca pe factură' },
     consumKwh: { type: ['number', 'null'], description: 'doar la gaz: energia în kWh' },
     pcs: { type: ['number', 'null'], description: 'putere calorifică superioară kWh/mc, doar gaz' },
     pretFinalCuTva: { type: ['number', 'null'], description: 'lei pe unitate, „preț final facturat” de pe factură' },
@@ -48,6 +51,9 @@ Returnezi DOAR JSON conform schemei. Reguli:
 - Numerele românești: „1.234,56” = 1234.56. Datele în format YYYY-MM-DD.
 - nrFactura = numărul din titlul „Factură fiscală seria … nr. …”. „ID factură” de lângă codul QR este altceva (idFactura).
 - tipFactura = „regularizare” dacă factura regularizează consumuri anterioare/estimate sau are consum 0 cu valoare mică; „storno” dacă valorile sunt negative.
+- Indexurile românești folosesc punct ca separator de mii: „70.321” = 70321 (întreg), nu 70,321. Indexurile contoarelor sunt aproape mereu numere întregi.
+- Păstrează unitatea exact ca pe factură (kWh, MWh, mc) în unitateConsum / unitateIndex / unitatePret; NU converti tu.
+- Dacă factura conține stornări ale unor cantități facturate anterior (linii negative), consum = cantitatea netă facturată, iar consumMasurat = cantitatea măsurată de contor între indexuri.
 - Gaz: consum în mc (unitateConsum „mc”), consumKwh și pcs separat.
 - Dacă indexul e marcat „estimat/convenție”, tipIndex = „estimat”.
 - Dacă documentul nu e o factură de energie/gaz/apă, esteFacturaUtilitati = false și completează minimul.
@@ -69,7 +75,7 @@ export function valideaza(f) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dataEmitere || '')) motive.push('Data emiterii invalidă');
   if (num(f.totalCuTva) === null) motive.push('Lipsește valoarea totală');
   if (f.tipServiciu === 'altul') motive.push('Tip serviciu necunoscut');
-  const iv = num(f.indexVechi), inou = num(f.indexNou), c = num(f.consum);
+  const iv = num(f.indexVechi), inou = num(f.indexNou), c = num(f.consumMasurat) ?? num(f.consum);
   if (f.tipFactura !== 'regularizare' && f.tipFactura !== 'storno') {
     if (iv !== null && inou !== null && c !== null) {
       const diff = r(inou - iv, 3);
@@ -81,7 +87,7 @@ export function valideaza(f) {
       const kwh = r(f.consum * f.pcs, 2);
       if (Math.abs(kwh - f.consumKwh) > 0.5) motive.push(`kWh ${f.consumKwh} ≠ mc × PCS (${kwh})`);
     }
-    const q = f.tipServiciu === 'gaz' ? num(f.consumKwh) : c;
+    const q = f.tipServiciu === 'gaz' ? num(f.consumKwh) : num(f.consum);
     if (q && q > 0 && num(f.pretFinalCuTva) !== null && num(f.totalCuTva) !== null) {
       const estim = q * f.pretFinalCuTva;
       // abonamente/servicii fixe și regularizări cumulate pot abate totalul: marcăm doar abateri mari
@@ -98,8 +104,31 @@ export function valideaza(f) {
   return { stare: blocante.length ? 'de_verificat' : 'OK', motive };
 }
 
-export function normalizeaza(extras, meta = {}) {
+// Energia se afișează mereu în kWh și lei/kWh (conversii făcute în cod, nu de model)
+export function unifica(extras) {
   const f = { ...extras };
+  const kwh = (v, u) => (num(v) === null ? null : u === 'MWh' ? r(v * 1000, 3) : v);
+  if (f.tipServiciu !== 'gaz') {
+    f.consum = kwh(f.consum, f.unitateConsum);
+    f.consumMasurat = kwh(f.consumMasurat, f.unitateConsum);
+    f.indexVechi = kwh(f.indexVechi, f.unitateIndex);
+    f.indexNou = kwh(f.indexNou, f.unitateIndex);
+    if (f.unitateConsum === 'MWh') f.unitateConsum = 'kWh'
+    if (f.unitateIndex === 'MWh') f.unitateIndex = 'kWh'
+  }
+  if (num(f.pretFinalCuTva) !== null && f.unitatePret === 'lei/MWh') f.pretFinalCuTva = r(f.pretFinalCuTva / 1000, 5)
+  if (num(f.pretEnergieFaraTva) !== null && f.unitatePret === 'lei/MWh') f.pretEnergieFaraTva = r(f.pretEnergieFaraTva / 1000, 5)
+  if (f.unitatePret === 'lei/MWh') f.unitatePret = 'lei/kWh'
+  // index citit cu zecimale în loc de separator de mii (70,321 în loc de 70321)
+  const iv = num(f.indexVechi), inou = num(f.indexNou), c = num(f.consum)
+  if (iv !== null && inou !== null && c !== null && c > 0 && Math.abs((inou - iv) * 1000 - c) <= 0.5 && Math.abs(inou - iv - c) > 0.5) {
+    f.indexVechi = r(iv * 1000, 0); f.indexNou = r(inou * 1000, 0); f.observatii = [f.observatii, 'Indexuri corectate ×1000 (separator de mii)'].filter(Boolean).join('; ')
+  }
+  return f
+}
+
+export function normalizeaza(extras, meta = {}) {
+  const f = unifica(extras);
   return {
     ...f,
     id: docIdFactura(f),

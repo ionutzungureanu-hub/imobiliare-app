@@ -210,6 +210,15 @@ export const updateSpatiu = async (id, data) =>
 export const deleteSpatiu = async (id) =>
   deleteDoc(doc(db, 'spatii', id))
 
+// ── LOCURI DE CONSUM (utilități legate de imobil) ───────────────
+export const getLocuriConsum = async (imobilId = null) => scoped('locuri_consum', [], imobilId)
+export const addLocConsum = async (data) =>
+  addDoc(collection(db, 'locuri_consum'), stripUndefined({ ...data, creatLa: serverTimestamp() }))
+export const updateLocConsum = async (id, data) =>
+  updateDoc(doc(db, 'locuri_consum', id), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
+export const deleteLocConsum = async (id) =>
+  deleteDoc(doc(db, 'locuri_consum', id))
+
 // ── CONTOARE ───────────────────────────────────────────────────
 export const getContoare = async (spatiuId) => scoped('contoare', [where('spatiuId', '==', spatiuId)])
 export const deleteContor = async (id) =>
