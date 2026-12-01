@@ -7,6 +7,7 @@ var URL_IMPLICIT = 'https://imobiliare-app.netlify.app';
 var EXPEDITORI = ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro'];
 var SUBIECTE_IGNORATE = ['Plati inregistrate', 'Actualizare conditii', 'Bilanțul', 'Bright Friday', 'Contractul tau', 'Transmitere documente contractuale'];
 var ZILE_ISTORIC = 40;
+var REDIRECTIONARI = []; // implicite; se suprascriu din Rentis (Facturi utilități → Setări import)
 var MAX_PE_RULARE = 12;
 var MAX_BYTES = 3500000;
 
@@ -27,9 +28,26 @@ function _zi(iso, plus) {
   var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + (plus || 0)));
   return Utilities.formatDate(d, 'UTC', 'yyyy/MM/dd');
 }
+var _cfgCache = null;
+// Setările vin din Rentis (Netlify → Firestore). Dacă nu pot fi citite, rămân valorile din cod.
+function _cfg() {
+  if (_cfgCache) return _cfgCache;
+  var c = { expeditori: EXPEDITORI, redirectionari: REDIRECTIONARI, subiecteIgnorate: SUBIECTE_IGNORATE, zileIstoric: ZILE_ISTORIC };
+  try {
+    var r = UrlFetchApp.fetch(_url() + '/.netlify/functions/facturi-config', { method: 'get', headers: _hdr(), muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      var d = JSON.parse(r.getContentText());
+      if (d.expeditori && d.expeditori.length) c = d;
+    } else { Logger.log('facturi-config HTTP ' + r.getResponseCode() + ' → folosesc valorile din cod'); }
+  } catch (e) { Logger.log('facturi-config: ' + e.message); }
+  _cfgCache = c;
+  return c;
+}
+
 function _interogare(opt) {
-  var de = EXPEDITORI.map(function (d) { return 'from:' + d; }).join(' OR ');
-  var perioada = 'newer_than:' + ZILE_ISTORIC + 'd';
+  var c = _cfg();
+  var de = (c.expeditori || []).concat(c.redirectionari || []).map(function (d) { return 'from:' + d; }).join(' OR ');
+  var perioada = 'newer_than:' + (c.zileIstoric || ZILE_ISTORIC) + 'd';
   if (opt && opt.de && opt.pana && _zi(opt.de, 0) && _zi(opt.pana, 1)) {
     perioada = 'after:' + _zi(opt.de, 0) + ' before:' + _zi(opt.pana, 1); // „before" e exclusiv → +1 zi
   }
@@ -37,7 +55,7 @@ function _interogare(opt) {
 }
 function _ignorat(subiect) {
   var s = (subiect || '').toLowerCase();
-  return SUBIECTE_IGNORATE.some(function (x) { return s.indexOf(x.toLowerCase()) >= 0; });
+  return (_cfg().subiecteIgnorate || []).some(function (x) { return s.indexOf(x.toLowerCase()) >= 0; });
 }
 function _antet(msg, nume) {
   var h = (msg.payload && msg.payload.headers) || [];

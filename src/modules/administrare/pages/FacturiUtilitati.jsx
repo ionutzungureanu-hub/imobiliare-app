@@ -5,7 +5,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { auth } from '../../../shared/firebase/config'
 import {
-  getFacturiUtilitati, confirmaFactura, updateFacturaUtilitati, getRulareFacturi, addLocConsum,
+  getFacturiUtilitati, confirmaFactura, getConfigFacturiEmail, saveConfigFacturiEmail, updateFacturaUtilitati, getRulareFacturi, addLocConsum,
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
@@ -27,6 +27,14 @@ const perioadaPreset = (k) => {
   return { de: iso(d), pana: iso(acum) }
 }
 const esteCorectie = (f) => f.tipFactura === 'regularizare' || f.tipFactura === 'storno'
+const IMPLICIT_CFG = {
+  expeditori: ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro'],
+  redirectionari: [],
+  subiecteIgnorate: ['Plati inregistrate', 'Actualizare conditii', 'Bilanțul', 'Bright Friday', 'Contractul tau', 'Transmitere documente contractuale'],
+  zileIstoric: 40,
+}
+const linii = (a) => (a || []).join('\n')
+const dinLinii = (t) => String(t || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)
 const deVerificat = (f) => f.validare?.stare !== 'OK'
 
 export default function FacturiUtilitati() {
@@ -43,6 +51,28 @@ export default function FacturiUtilitati() {
   const [deschis, setDeschis] = useState(null)
   const [atribuie, setAtribuie] = useState(null) // { f, imobilId, spatiuId, memoreaza }
   const [salv, setSalv] = useState(false)
+
+  // setări import
+  const [setari, setSetari] = useState(null) // text pe câmpuri
+  const [setariDeschise, setSetariDeschise] = useState(false)
+  const deschideSetari = async () => {
+    setSetariDeschise((v) => !v)
+    if (setari) return
+    try {
+      const c = { ...IMPLICIT_CFG, ...((await getConfigFacturiEmail()) || {}) }
+      setSetari({ expeditori: linii(c.expeditori), redirectionari: linii(c.redirectionari), subiecteIgnorate: linii(c.subiecteIgnorate), zileIstoric: c.zileIstoric })
+    } catch (e) { toast(mesajEroare(e, 'Citire setări'), 'error') }
+  }
+  const salveazaSetari = async () => {
+    const exp = dinLinii(setari.expeditori)
+    if (!exp.length) return toast('Lista expeditorilor nu poate fi goală.', 'error')
+    const zile = Math.round(Number(setari.zileIstoric))
+    if (!(zile >= 1 && zile <= 400)) return toast('Zilele de istoric: între 1 și 400.', 'error')
+    try {
+      await saveConfigFacturiEmail({ expeditori: exp, redirectionari: dinLinii(setari.redirectionari), subiecteIgnorate: dinLinii(setari.subiecteIgnorate), zileIstoric: zile })
+      toast('Setări salvate. Se aplică la următoarea rulare.')
+    } catch (e) { toast(mesajEroare(e, 'Salvare setări'), 'error') }
+  }
 
   // import
   const [preset, setPreset] = useState('40')
@@ -175,6 +205,33 @@ export default function FacturiUtilitati() {
             <div style={{ color: '#777', fontSize: 12, marginTop: 6 }}>
               Se caută în căsuța utilitatioasiu@gmail.com e-mailurile de la furnizori din perioadă. Facturile deja importate nu se dublează. Importul automat rulează oricum zilnic la 07:00.
             </div>
+            <div style={{ marginTop: 10 }}>
+              <button className="btn btn-ghost btn-sm" onClick={deschideSetari}><i className="ti ti-settings" /> Setări import e-mail {setariDeschise ? '▲' : '▼'}</button>
+            </div>
+            {setariDeschise && setari && (
+              <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12 }}>
+                <div>
+                  <label style={{ fontWeight: 600, fontSize: 13 }}>Furnizori (domenii sau adrese expeditor)</label>
+                  <textarea rows={6} style={{ width: '100%' }} value={setari.expeditori} onChange={(e) => setSetari((x) => ({ ...x, expeditori: e.target.value }))} />
+                  <div style={{ fontSize: 12, color: '#777' }}>Câte unul pe rând, ex. novapg.ro</div>
+                </div>
+                <div>
+                  <label style={{ fontWeight: 600, fontSize: 13 }}>Adrese de pe care redirecționezi</label>
+                  <textarea rows={6} style={{ width: '100%' }} value={setari.redirectionari} onChange={(e) => setSetari((x) => ({ ...x, redirectionari: e.target.value }))} />
+                  <div style={{ fontSize: 12, color: '#777' }}>E-mailurile redirecționate de aici sunt citite ca facturi (ex. contul Yahoo)</div>
+                </div>
+                <div>
+                  <label style={{ fontWeight: 600, fontSize: 13 }}>Subiecte ignorate</label>
+                  <textarea rows={6} style={{ width: '100%' }} value={setari.subiecteIgnorate} onChange={(e) => setSetari((x) => ({ ...x, subiecteIgnorate: e.target.value }))} />
+                  <div style={{ fontSize: 12, color: '#777' }}>Mesajele cu aceste cuvinte în subiect sunt sărite</div>
+                </div>
+                <div>
+                  <label style={{ fontWeight: 600, fontSize: 13 }}>Zile de istoric la rularea automată</label>
+                  <input type="number" min={1} max={400} value={setari.zileIstoric} onChange={(e) => setSetari((x) => ({ ...x, zileIstoric: e.target.value }))} />
+                  <div style={{ marginTop: 12 }}><button className="btn btn-primary btn-sm" onClick={salveazaSetari}>Salvează setările</button></div>
+                </div>
+              </div>
+            )}
             {rulare && (
               <div style={{ marginTop: 10, padding: 10, borderRadius: 6, background: rulare.stare === 'eroare' ? '#fdecea' : rulare.stare === 'terminat' ? '#e8f5e9' : '#eef3fa', fontSize: 13 }}>
                 {rulare.stare === 'in_curs' && <>⏳ În curs… trimise la procesare: <b>{rulare.trimise || 0}</b>, deja importate: {rulare.sarite || 0}{rulare.erori ? `, erori: ${rulare.erori}` : ''}</>}

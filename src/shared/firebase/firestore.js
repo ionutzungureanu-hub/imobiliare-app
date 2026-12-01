@@ -225,6 +225,12 @@ export const updateFacturaUtilitati = async (id, data) =>
   updateDoc(doc(db, 'facturi', id), stripUndefined(data))
 export const confirmaFactura = async (id) =>
   updateDoc(doc(db, 'facturi', id), { stareConfirmare: 'confirmata', confirmatLa: serverTimestamp(), confirmatDe: auth.currentUser?.email || null })
+export const getConfigFacturiEmail = async () => {
+  const s = await getDoc(doc(db, 'config', 'facturi_email'))
+  return s.exists() ? s.data() : null
+}
+export const saveConfigFacturiEmail = async (data) =>
+  setDoc(doc(db, 'config', 'facturi_email'), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
 export const getRulareFacturi = async (id) => {
   const s = await getDoc(doc(db, 'facturi_rulari', id))
   return s.exists() ? { id: s.id, ...s.data() } : null
