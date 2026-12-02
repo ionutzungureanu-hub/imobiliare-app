@@ -40,7 +40,7 @@ export default function RaportUtilitati() {
 
   const categLoc = useMemo(() => Object.fromEntries(locuri.map((l) => [l.id, l.categorie])), [locuri])
   const lunaDe = (f) => String((dupa === 'perioada' ? (f.perioadaPana || f.perioadaDe) : null) || f.dataEmitere || '').slice(0, 7)
-  const categDe = (f) => categLoc[f.locConsumId] || (['energie', 'gaz', 'apa'].includes(f.tipServiciu) ? f.tipServiciu : 'altul')
+  const categDe = (f) => categLoc[f.locConsumId] || (['energie', 'gaz', 'apa', 'internet', 'telefonie'].includes(f.tipServiciu) ? f.tipServiciu : 'altul')
 
   // agregare: imobil → categorie → luna(1..12) → { cost, consum, costNormal, consumNormal, facturi[] }
   const agreg = useMemo(() => {

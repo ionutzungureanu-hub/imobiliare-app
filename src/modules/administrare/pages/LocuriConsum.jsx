@@ -14,7 +14,7 @@ export const CATEGORII = [
   { k: 'internet',  et: 'Internet',          ic: 'ti-wifi' },
   { k: 'telefonie', et: 'Telefonie',         ic: 'ti-phone' },
 ]
-const FURNIZORI = ['PPC', 'Engie', 'Premier Energy', 'Nova Power & Gas', 'Hidroelectrica', 'Digi', 'Vodafone']
+const FURNIZORI = ['PPC', 'Engie', 'Premier Energy', 'Nova Power & Gas', 'Hidroelectrica', 'Digi', 'Vodafone', 'E.ON']
 const gol = (imobilId = '') => ({ imobilId, spatiuId: '', categorie: 'energie', furnizor: '', codLocConsum: '', pod: '', codClient: '', nrContract: '', titular: '', adresa: '', observatii: '', activ: true })
 
 export default function LocuriConsum() {

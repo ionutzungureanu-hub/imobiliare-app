@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore, FieldValue, FieldPath } from 'firebase-admin/firestore'
 import { salveazaPdf } from './lib/stocare-facturi.mjs'
-import { extrageDinPdf, normalizeaza, MODEL_IMPLICIT, MODEL_REINCERCARE } from './lib/facturi-extractie.mjs'
+import { extrageDinPdf, extrageDinText, normalizeaza, MODEL_IMPLICIT, MODEL_REINCERCARE } from './lib/facturi-extractie.mjs'
 
 const MAX_B64 = 5_000_000
 
@@ -37,6 +37,34 @@ async function gasesteLoc(db, f) {
   return null
 }
 
+// E-mail fără PDF (Digi, E.ON etc.): facturile se extrag din textul mesajului; intră „de verificat”
+async function proceseazaText(db, p) {
+  const meta = { gmailMessageId: p.gmailMessageId || null, contGmail: p.contGmail || null, sursa: 'email-text' }
+  try {
+    if (meta.gmailMessageId) {
+      const ex = await db.collection('facturi').where('gmailMessageId', '==', meta.gmailMessageId).get()
+      if (ex.docs.some((d) => String(d.data().atasament || '').startsWith('text:'))) return { statusCode: 200 }
+    }
+    const { model, facturi } = await extrageDinText({ apiKey: process.env.ANTHROPIC_API_KEY, text: p.text })
+    for (let i = 0; i < facturi.length; i++) {
+      const fact = normalizeaza(facturi[i], { ...meta, atasament: `text:${i}` })
+      const loc = await gasesteLoc(db, fact)
+      const { id, ...date } = fact
+      const doc = curat({
+        ...date, imobilId: loc?.imobilId || null, spatiuId: loc?.spatiuId || null, locConsumId: loc?.id || null, titular: loc?.titular || null,
+        model, extrasLa: FieldValue.serverTimestamp(), stareConfirmare: 'neconfirmata', pdfBucket: null, pdfPath: null,
+      })
+      try { await db.collection('facturi').doc(id).create(doc) }
+      catch (e) { if (!(e.code === 6 || /ALREADY_EXISTS/.test(e.message))) throw e } // există deja (ex. din PDF)
+    }
+    return { statusCode: 200 }
+  } catch (e) {
+    console.error('facturi-primeste(text):', e.message)
+    try { await db.collection('facturi_erori').add(curat({ ...meta, atasament: 'text', eroare: String(e.message).slice(0, 500), la: FieldValue.serverTimestamp() })) } catch {}
+    return { statusCode: 500 }
+  }
+}
+
 export const handler = async (event) => {
   const h = event.headers || {}
   if (event.httpMethod !== 'POST' || !egal(h['x-rentis-secret'], process.env.FACTURI_SECRET)) return { statusCode: 401 }
@@ -57,6 +85,7 @@ export const handler = async (event) => {
     pdf = parti.docs.map((d) => d.data().d).join('')
     p.numeFisier = cd.numeFisier; p.gmailMessageId = cd.gmailMessageId; p.contGmail = cd.contGmail; p.contextEmail = cd.contextEmail
   }
+  if (p.text && !pdf) return await proceseazaText(db, p)
   if (!pdf || pdf.length > MAX_B64) return { statusCode: 400 }
   meta = { gmailMessageId: p.gmailMessageId || null, atasament: p.numeFisier || null, contGmail: p.contGmail || null }
   const eroare = async (mesaj) => {

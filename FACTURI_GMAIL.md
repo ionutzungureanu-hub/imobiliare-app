@@ -33,3 +33,7 @@
 4. Publică `firestore.rules` în Firebase.
 5. Rentis → Ciclul lunar → „Facturi utilități (e-mail)" → alege perioada → „Importă acum".
 La modificări ulterioare ale Code.gs: Deploy → Manage deployments → editează → Version: New version.
+
+## E. Facturi primite fără PDF (Digi, E.ON)
+Mesajele al căror subiect conține „factur…” și nu au PDF (ex. „Factura Digi a fost emisa”, „Factura ta E.ON a fost emisă”, inclusiv redirecționate) sunt citite din text: Claude extrage furnizorul, seria/numărul, suma, scadența și codul clientului. La Digi cu mai multe facturi în același mail se creează câte o înregistrare. Aceste facturi intră mereu „de verificat” și nu au PDF original. Pentru legarea de imobil, adaugă la „Locuri de consum” codul de client (Digi 42411711, E.ON 1001524974).
+După actualizare: în Apps Script înlocuiește Code.gs, rulează `ruleazaTest`; mesajele vechi se iau cu perioada aleasă din Rentis.

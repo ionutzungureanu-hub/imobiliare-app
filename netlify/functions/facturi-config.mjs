@@ -5,7 +5,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 
 const IMPLICIT = {
-  expeditori: ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro'],
+  expeditori: ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro', 'digi.ro', 'eon-romania.ro', 'eon.ro', 'myline-eon.ro'],
   redirectionari: [],
   subiecteIgnorate: ['Plati inregistrate', 'Actualizare conditii', 'Bilanțul', 'Bright Friday', 'Contractul tau', 'Transmitere documente contractuale'],
   zileIstoric: 40,

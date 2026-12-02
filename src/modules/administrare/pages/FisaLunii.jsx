@@ -9,7 +9,7 @@ import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConf
 import { mesajEroare } from '../../../shared/utils/eroare'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
-const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', altul: 'Altă utilitate' }
+const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
 const SABLON_IMPLICIT = 'Bună ziua! Vă trimit utilitățile pe {luna} pentru {spatiu}: total {total} lei, de plătit până la {termen}. Mulțumesc!'
 const MAX_PDF = 3 * 1024 * 1024
 

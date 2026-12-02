@@ -4,7 +4,7 @@
  * Servicii (Services +): Gmail API (v1) cu identificatorul „Gmail”.
  */
 var URL_IMPLICIT = 'https://imobiliare-app.netlify.app';
-var EXPEDITORI = ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro'];
+var EXPEDITORI = ['ppcgroup.com', 'ppcenergy.ro', 'engie.ro', 'novapg.ro', 'hidroelectrica.ro', 'premierenergy.ro', 'digi.ro', 'eon-romania.ro', 'eon.ro', 'myline-eon.ro'];
 var SUBIECTE_IGNORATE = ['Plati inregistrate', 'Actualizare conditii', 'Bilanțul', 'Bright Friday', 'Contractul tau', 'Transmitere documente contractuale'];
 var ZILE_ISTORIC = 40;
 var REDIRECTIONARI = []; // implicite; se suprascriu din Rentis (Facturi utilități → Setări import)
@@ -51,7 +51,8 @@ function _interogare(opt) {
   if (opt && opt.de && opt.pana && _zi(opt.de, 0) && _zi(opt.pana, 1)) {
     perioada = 'after:' + _zi(opt.de, 0) + ' before:' + _zi(opt.pana, 1); // „before" e exclusiv → +1 zi
   }
-  return 'has:attachment filename:pdf ' + perioada + ' (' + de + ')';
+  // PDF atașat SAU „factur” în subiect (Digi/E.ON trimit doar text + link, fără PDF)
+  return '{filename:pdf subject:factura} ' + perioada + ' (' + de + ')';
 }
 function _ignorat(subiect) {
   var s = (subiect || '').toLowerCase();
@@ -82,6 +83,25 @@ function _dateBase64(data) {
   return Utilities.base64Encode(data);
 }
 
+// Textul mesajului (text/plain, altfel HTML curățat), pentru facturile trimise fără PDF
+function _text(part, tip) {
+  if (!part) return '';
+  if (part.mimeType === tip && part.body && part.body.data) {
+    return Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+  }
+  var o = '';
+  (part.parts || []).forEach(function (p) { o += _text(p, tip); });
+  return o;
+}
+function _corp(msg) {
+  var t = _text(msg.payload, 'text/plain');
+  if (!t) {
+    t = _text(msg.payload, 'text/html').replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+  }
+  return t.replace(/https?:\/\/\S+/g, '').trim().substring(0, 20000);
+}
+
 function _mesajeGmail(q) {
   var toate = [], token = null, pagini = 0;
   do {
@@ -106,6 +126,23 @@ function _ruleaza(limita, opt) {
     var subiect = _antet(msg, 'subject');
     if (_ignorat(subiect)) continue;
     var pdfuri = _pdfuri(msg.payload, []);
+    if (!pdfuri.length) { // fără PDF: trimite textul mesajului (Digi, E.ON…)
+      var chT = 't_' + msg.id;
+      if (props.getProperty(chT)) { sarite++; continue; }
+      if (!/factur/i.test(subiect)) continue;
+      if (trimise >= limita) { Logger.log('Limită atinsă. Trimise: ' + trimise); return { trimise: trimise, sarite: sarite, erori: erori, ramase: true }; }
+      var txt = _corp(msg);
+      if (txt.length < 40) continue;
+      var rt = UrlFetchApp.fetch(_url() + '/.netlify/functions/facturi-coada', {
+        method: 'post', contentType: 'application/json', headers: _hdr(),
+        payload: JSON.stringify({ text: 'Subiect: ' + subiect + '\nData mesaj: ' + _antet(msg, 'date') + '\n\n' + txt, subiect: subiect, gmailMessageId: msg.id, contGmail: cont }),
+        muteHttpExceptions: true
+      });
+      if (rt.getResponseCode() === 202 || rt.getResponseCode() === 200) { props.setProperty(chT, new Date().toISOString()); trimise++; }
+      else { erori++; Logger.log('Eroare text ' + rt.getResponseCode() + ' pentru ' + subiect); }
+      Utilities.sleep(1500);
+      continue;
+    }
     for (var k = 0; k < pdfuri.length; k++) {
       var part = pdfuri[k];
       var cheie = 'p_' + msg.id + '_' + k;

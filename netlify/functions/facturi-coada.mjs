@@ -26,6 +26,20 @@ export const handler = async (event) => {
   let p
   try { p = JSON.parse(event.body || '{}') } catch { return json(400, { error: 'JSON invalid' }) }
   const pdf = String(p.pdfBase64 || '')
+  const text = String(p.text || '')
+  if (!pdf && text) { // e-mail fără PDF: textul e mic, merge direct la procesare (fără coadă)
+    try {
+      const baza = process.env.URL || process.env.DEPLOY_URL
+      if (!baza) throw new Error('Lipsește URL-ul site-ului în mediul Netlify.')
+      const r = await fetch(`${baza}/.netlify/functions/facturi-primeste-background`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-rentis-secret': process.env.FACTURI_SECRET },
+        body: JSON.stringify({ text: text.slice(0, 20000), gmailMessageId: p.gmailMessageId || null, contGmail: p.contGmail || null, subiect: String(p.subiect || '').slice(0, 300) }),
+      })
+      if (r.status !== 202 && r.status !== 200) throw new Error('Pornirea procesării a eșuat: HTTP ' + r.status)
+      return json(202, { ok: true })
+    } catch (e) { console.error('facturi-coada(text):', e.message); return json(500, { error: e.message }) }
+  }
   if (!pdf || pdf.length > MAX_B64) return json(400, { error: 'PDF lipsă sau prea mare' })
 
   try {
