@@ -1,0 +1,323 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ref as stRef, uploadBytes } from 'firebase/storage'
+import Topbar from '../../../shared/components/Topbar'
+import { useToast } from '../../../shared/components/Toast'
+import { useAuth } from '../../../shared/context/AuthContext'
+import { useImobile } from '../../../shared/hooks/useImobile'
+import { auth, storage } from '../../../shared/firebase/config'
+import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa } from '../../../shared/firebase/firestore'
+import { mesajEroare } from '../../../shared/utils/eroare'
+
+const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
+const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', altul: 'Altă utilitate' }
+const SABLON_IMPLICIT = 'Bună ziua! Vă trimit utilitățile pe {luna} pentru {spatiu}: total {total} lei, de plătit până la {termen}. Mulțumesc!'
+const MAX_PDF = 3 * 1024 * 1024
+
+const lei = (v) => (Number(v) || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const zi = (iso) => (iso ? String(iso).split('T')[0].split('-').reverse().join('.') : '')
+const isoZi = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const lunaCurenta = () => isoZi(new Date()).slice(0, 7)
+const numeLuna = (l) => { const [a, m] = String(l).split('-'); return LUNI[Number(m) - 1] ? `${LUNI[Number(m) - 1]} ${a}` : l }
+const adaugaZile = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoZi(d) }
+const nrDin = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+const esteCorectie = (f) => f.tipFactura === 'regularizare' || f.tipFactura === 'storno'
+const perioadaText = (f) => (f.perioadaDe && f.perioadaPana ? `${zi(f.perioadaDe).slice(0, 5)} – ${zi(f.perioadaPana)}` : '')
+const idCurat = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '')
+
+const dinFactura = (f) => ({
+  id: `f_${f.id}`.slice(0, 60), tip: 'factura', facturaId: f.id,
+  denumire: (ETICHETE[f.tipServiciu] || 'Utilitate') + (esteCorectie(f) ? ` (${f.tipFactura})` : ''),
+  furnizor: f.furnizor || '', perioada: perioadaText(f), consum: f.consum ?? null, unitate: f.unitateConsum || '',
+  suma: Number(f.totalCuTva) || 0,
+})
+
+export default function FisaLunii() {
+  const toast = useToast()
+  const { user, isAdmin, canWrite } = useAuth()
+  const { imobile, spatii } = useImobile()
+
+  const salvat = (() => { try { return JSON.parse(localStorage.getItem('fisa_sel') || '{}') } catch { return {} } })()
+  const [imobilId, setImobilId] = useState(salvat.imobilId || '')
+  const [spatiuId, setSpatiuId] = useState(salvat.spatiuId || '')
+  const [luna, setLuna] = useState(lunaCurenta())
+  const [facturi, setFacturi] = useState([])
+  const [fisa, setFisa] = useState(null)       // { randuri, termen, observatii, stare, trimisaLa }
+  const [cfg, setCfg] = useState({ sablon: SABLON_IMPLICIT, termenZile: 10 })
+  const [incarc, setIncarc] = useState(false)
+  const [murdar, setMurdar] = useState(false)
+  const [pdf, setPdf] = useState(null)         // { file, url, avertismente }
+  const [ocupat, setOcupat] = useState('')
+  const [altele, setAltele] = useState(false)
+  const [setari, setSetari] = useState(false)
+
+  // imobil implicit când e unul singur
+  useEffect(() => { if (!imobilId && imobile.length === 1) setImobilId(imobile[0].id) }, [imobile.length])
+  const spatiiImobil = useMemo(() => spatii.filter((s) => s.imobilId === imobilId), [spatii, imobilId])
+  useEffect(() => { if (spatiuId && !spatiiImobil.some((s) => s.id === spatiuId)) setSpatiuId(spatiiImobil.length === 1 ? spatiiImobil[0].id : '') }, [spatiiImobil])
+  useEffect(() => { try { localStorage.setItem('fisa_sel', JSON.stringify({ imobilId, spatiuId })) } catch { /* ignorat */ } }, [imobilId, spatiuId])
+  useEffect(() => { getConfigFisa().then((c) => c && setCfg((x) => ({ ...x, ...c }))).catch(() => {}) }, [])
+
+  const spatiu = spatii.find((s) => s.id === spatiuId)
+  const poateScrie = !!imobilId && canWrite(imobilId)
+  const trimisa = fisa?.stare === 'trimisa'
+  const editabil = poateScrie && !trimisa
+
+  // facturi candidate: ale spațiului, sau ale imobilului fără spațiu atribuit
+  const candidate = useMemo(() => facturi
+    .filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId))
+    .sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || ''))), [facturi, imobilId, spatiuId])
+
+  // încărcare fișă (sau propunere nouă: ultima factură de energie și de gaz din jurul lunii)
+  useEffect(() => {
+    if (!imobilId || !spatiuId) { setFisa(null); return }
+    let anulat = false
+    ;(async () => {
+      setIncarc(true); setPdf(null); setMurdar(false)
+      try {
+        const [fact, existenta] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna)])
+        if (anulat) return
+        setFacturi(fact)
+        if (existenta) { setFisa(existenta); setIncarc(false); return }
+        const de = adaugaZile(`${luna}-01`, -10), pana = adaugaZile(`${luna}-28`, 13)
+        const propuse = ['energie', 'gaz'].map((t) => fact
+          .filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && f.tipServiciu === t && !esteCorectie(f) && (f.dataEmitere || '') >= de && (f.dataEmitere || '') <= pana)
+          .sort((a, b) => String(b.dataEmitere).localeCompare(String(a.dataEmitere)))[0]).filter(Boolean)
+        setFisa({ randuri: propuse.map(dinFactura), termen: adaugaZile(isoZi(new Date()), Number(cfg.termenZile) || 10), observatii: '', stare: 'draft', nou: true })
+        setMurdar(true)
+      } catch (e) { toast(mesajEroare(e, 'Încărcare fișă'), 'error') }
+      if (!anulat) setIncarc(false)
+    })()
+    return () => { anulat = true }
+  }, [imobilId, spatiuId, luna])
+
+  const randuri = fisa?.randuri || []
+  const total = randuri.reduce((s, r) => s + nrDin(r.suma), 0)
+  const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null) }
+  const setRand = (id, patch) => modifica({ randuri: randuri.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
+  const stergeRand = (id) => modifica({ randuri: randuri.filter((r) => r.id !== id) })
+  const adaugaManual = (denumire) => modifica({ randuri: [...randuri, { id: `m_${Date.now()}`, tip: 'manual', denumire, furnizor: '', suma: '' }] })
+  const adaugaFactura = (f) => modifica({ randuri: [...randuri, dinFactura(f)] })
+  const dejaInFisa = (f) => randuri.some((r) => r.facturaId === f.id)
+
+  const ataseaza = async (r, file) => {
+    if (!file) return
+    if (file.type !== 'application/pdf') return toast('Alege un fișier PDF.', 'error')
+    if (file.size > MAX_PDF) return toast('PDF-ul depășește 3 MB.', 'error')
+    setOcupat('upload')
+    try {
+      const path = `fise_pdf/${idFisa(spatiuId, luna)}/${idCurat(r.id)}.pdf`
+      const snap = await uploadBytes(stRef(storage, path), file, { contentType: 'application/pdf' })
+      setRand(r.id, { pdfPath: path, pdfBucket: snap.ref.bucket, pdfNume: file.name })
+      toast('PDF atașat.')
+    } catch (e) { toast(mesajEroare(e, 'Încărcare PDF'), 'error') }
+    setOcupat('')
+  }
+
+  const salveaza = async (extra = {}) => {
+    const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, stare: fisa.stare || 'draft', ...extra }
+    if (fisa.trimisaLa && !('trimisaLa' in extra)) date.trimisaLa = fisa.trimisaLa
+    await saveFisa(date)
+    setFisa((f) => ({ ...f, ...extra, nou: false })); setMurdar(false)
+  }
+  const apasaSalveaza = async () => {
+    setOcupat('salveaza')
+    try { await salveaza(); toast('Fișă salvată.') } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') }
+    setOcupat('')
+  }
+
+  const mesaj = (cfg.sablon || SABLON_IMPLICIT)
+    .replaceAll('{luna}', numeLuna(luna)).replaceAll('{spatiu}', spatiu?.denumire || '').replaceAll('{total}', lei(total)).replaceAll('{termen}', zi(fisa?.termen) || '—')
+  const numeFisier = `Utilitati-${idCurat((spatiu?.denumire || 'spatiu').replace(/\s+/g, '-'))}-${luna}.pdf`
+
+  // pas 1: pregătește PDF-ul (calcul + copiile facturilor)
+  const pregateste = async () => {
+    if (!randuri.length) return toast('Adaugă cel puțin un rând.', 'error')
+    setOcupat('pdf')
+    try {
+      await salveaza()
+      const idToken = await auth.currentUser.getIdToken()
+      const r = await fetch('/.netlify/functions/fisa-pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, fisaId: idFisa(spatiuId, luna) }) })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || `Eroare ${r.status}`) }
+      const av = decodeURIComponent(r.headers.get('x-avertismente') || '')
+      const blob = await r.blob()
+      setPdf({ file: new File([blob], numeFisier, { type: 'application/pdf' }), url: URL.createObjectURL(blob), avertismente: av })
+    } catch (e) { toast(e.message || 'Nu am putut pregăti PDF-ul.', 'error') }
+    setOcupat('')
+  }
+
+  // pas 2: partajare (separat de pasul 1, ca să fie chiar în gestul apăsării — altfel telefonul poate refuza)
+  const trimiteWhatsApp = async () => {
+    if (!pdf) return
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [pdf.file] })) {
+        await navigator.share({ files: [pdf.file], text: mesaj })
+      } else {
+        const a = document.createElement('a'); a.href = pdf.url; a.download = numeFisier; a.click()
+        window.open(`https://wa.me/?text=${encodeURIComponent(mesaj)}`, '_blank', 'noopener')
+        toast('Telefonul nu permite partajarea fișierului direct: PDF-ul s-a descărcat, atașează-l în WhatsApp.')
+      }
+    } catch (e) { if (e?.name !== 'AbortError') toast('Nu s-a putut deschide partajarea. Folosește „Descarcă PDF” și „Copiază mesajul”.', 'error') }
+  }
+  const copiaza = async () => { try { await navigator.clipboard.writeText(mesaj); toast('Mesaj copiat.') } catch { toast('Nu am putut copia mesajul.', 'error') } }
+  const descarca = () => { if (!pdf) return; const a = document.createElement('a'); a.href = pdf.url; a.download = numeFisier; a.click() }
+
+  const amTrimis = async () => {
+    setOcupat('trimis')
+    try { await salveaza({ stare: 'trimisa', trimisaLa: new Date().toISOString(), trimisaDe: user?.email || null }); toast('Marcată ca trimisă.') } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') }
+    setOcupat('')
+  }
+  const redeschide = async () => { try { await salveaza({ stare: 'draft', trimisaLa: null }); setPdf(null) } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') } }
+
+  const salveazaSetari = async () => {
+    try { await saveConfigFisa({ sablon: cfg.sablon || SABLON_IMPLICIT, termenZile: Number(cfg.termenZile) || 10 }); toast('Setări salvate.') } catch (e) { toast(mesajEroare(e, 'Salvare setări'), 'error') }
+  }
+
+  const card = { background: '#fff', border: '1px solid #e5e5e0', borderRadius: 10, padding: 14, marginBottom: 12 }
+  const eticheta = { fontSize: 12, color: '#777', display: 'block', marginBottom: 3 }
+  const lipsesc = !fisa?.randuri?.some((r) => r.tip === 'factura' && r.denumire.startsWith('Energie')) || !fisa?.randuri?.some((r) => r.tip === 'factura' && r.denumire.startsWith('Gaz'))
+
+  return (
+    <>
+      <Topbar title="Fișa lunii (utilități)" subtitle="Strângi facturile, calculezi totalul și trimiți pe WhatsApp" />
+      <div className="content" style={{ maxWidth: 760 }}>
+        <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
+          <div><label style={eticheta}>Imobil</label>
+            <select value={imobilId} onChange={(e) => { setImobilId(e.target.value); setSpatiuId('') }} style={{ width: '100%' }}>
+              <option value="">— alege —</option>{imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
+            </select></div>
+          <div><label style={eticheta}>Spațiu / apartament</label>
+            <select value={spatiuId} onChange={(e) => setSpatiuId(e.target.value)} style={{ width: '100%' }} disabled={!imobilId}>
+              <option value="">— alege —</option>{spatiiImobil.map((s) => <option key={s.id} value={s.id}>{s.denumire}</option>)}
+            </select></div>
+          <div><label style={eticheta}>Luna (în care au sosit facturile)</label>
+            <input type="month" value={luna} onChange={(e) => setLuna(e.target.value || lunaCurenta())} style={{ width: '100%' }} /></div>
+        </div>
+
+        {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege imobilul și apartamentul.</p></div>}
+        {spatiuId && incarc && <div className="empty"><p>Se încarcă…</p></div>}
+
+        {spatiuId && !incarc && fisa && (
+          <>
+            {!poateScrie && <div style={{ ...card, background: '#fff8e6' }}>Ai doar drept de vizualizare pe acest imobil. Fișa poate fi completată de cine are nivel de operare.</div>}
+            {trimisa && (
+              <div style={{ ...card, background: '#e8f5e9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span>✓ Trimisă pe {zi(fisa.trimisaLa)} {fisa.trimisaLa ? new Date(fisa.trimisaLa).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                {poateScrie && <button className="btn btn-ghost btn-sm" onClick={redeschide}>Redeschide</button>}
+              </div>
+            )}
+
+            {randuri.map((r) => {
+              const f = r.facturaId ? facturi.find((x) => x.id === r.facturaId) : null
+              const fara = r.tip === 'factura' && f && !f.pdfPath
+              return (
+                <div key={r.id} style={card}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {r.tip === 'manual'
+                        ? <input value={r.denumire} disabled={!editabil} onChange={(e) => setRand(r.id, { denumire: e.target.value })} style={{ fontWeight: 600, width: '100%' }} placeholder="Serviciu" />
+                        : <div style={{ fontWeight: 600 }}>{r.denumire}</div>}
+                      <div style={{ fontSize: 12, color: '#777', marginTop: 2 }}>
+                        {[r.furnizor, r.perioada, r.consum != null && r.consum !== '' ? `${r.consum} ${r.unitate || ''}` : ''].filter(Boolean).join(' · ')}
+                      </div>
+                      <div style={{ fontSize: 12, marginTop: 4 }}>
+                        {r.tip === 'factura' && (fara ? <span style={{ color: '#a15c00' }}>⚠ fără PDF salvat (importată înainte de salvarea PDF-urilor)</span> : <span style={{ color: '#2e7d32' }}>✓ PDF din e-mail</span>)}
+                        {f && f.validare?.stare !== 'OK' && <span style={{ color: '#a15c00', marginLeft: 8 }}>⚠ de verificat</span>}
+                        {r.tip === 'manual' && (r.pdfPath
+                          ? <span style={{ color: '#2e7d32' }}>✓ PDF atașat ({r.pdfNume || 'fișier'})</span>
+                          : editabil && <label style={{ color: '#1f5fa8', cursor: 'pointer' }}>+ atașează PDF (opțional)
+                              <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => ataseaza(r, e.target.files?.[0])} /></label>)}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      {r.tip === 'manual'
+                        ? <input inputMode="decimal" value={r.suma} disabled={!editabil} placeholder="0,00" onChange={(e) => setRand(r.id, { suma: e.target.value })} style={{ width: 100, textAlign: 'right', fontSize: 16 }} />
+                        : <div style={{ fontWeight: 700, fontSize: 16 }}>{lei(r.suma)}</div>}
+                      <div style={{ fontSize: 11, color: '#999' }}>lei</div>
+                      {editabil && <button className="btn btn-ghost btn-sm" style={{ marginTop: 4 }} onClick={() => stergeRand(r.id)} title="Scoate rândul"><i className="ti ti-x" /></button>}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+            {randuri.length === 0 && <div style={{ ...card, color: '#777' }}>Nicio factură adăugată încă. Adaugă rânduri mai jos.</div>}
+            {fisa.nou && lipsesc && <div style={{ fontSize: 13, color: '#a15c00', marginBottom: 10 }}>⏳ Nu a sosit încă factura de {!randuri.some((r) => r.denumire.startsWith('Energie')) ? 'energie' : ''}{!randuri.some((r) => r.denumire.startsWith('Energie')) && !randuri.some((r) => r.denumire.startsWith('Gaz')) ? ' și ' : ''}{!randuri.some((r) => r.denumire.startsWith('Gaz')) ? 'gaz' : ''} pentru această lună. Poți adăuga una veche mai jos sau trimite oricum.</div>}
+
+            {editabil && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Internet')}>+ Internet</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Apă (administrator bloc)')}>+ Apă</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Altele')}>+ Alt cost</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setAltele((v) => !v)}>Alte facturi din e-mail {altele ? '▲' : '▼'}</button>
+              </div>
+            )}
+            {editabil && altele && (
+              <div style={{ ...card, padding: 10 }}>
+                {candidate.filter((f) => !dejaInFisa(f)).slice(0, 12).map((f) => (
+                  <div key={f.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid #eee', fontSize: 13 }}>
+                    <span>{zi(f.dataEmitere)} · {ETICHETE[f.tipServiciu] || 'Utilitate'} · {f.furnizor}{esteCorectie(f) ? ` (${f.tipFactura})` : ''} · {lei(f.totalCuTva)} lei</span>
+                    <button className="btn btn-ghost btn-sm" onClick={() => adaugaFactura(f)}>Adaugă</button>
+                  </div>
+                ))}
+                {candidate.filter((f) => !dejaInFisa(f)).length === 0 && <div style={{ color: '#777', fontSize: 13 }}>Nicio altă factură pentru acest spațiu.</div>}
+              </div>
+            )}
+
+            <div style={{ ...card, background: '#f5f7fb' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontWeight: 700 }}>TOTAL DE PLATĂ</span>
+                <span style={{ fontWeight: 800, fontSize: 22 }}>{lei(total)} lei</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10, marginTop: 10 }}>
+                <div><label style={eticheta}>Termen de plată</label>
+                  <input type="date" value={fisa.termen || ''} disabled={!editabil} onChange={(e) => modifica({ termen: e.target.value })} style={{ width: '100%' }} /></div>
+                <div><label style={eticheta}>Observații în PDF (opțional)</label>
+                  <input value={fisa.observatii || ''} disabled={!editabil} onChange={(e) => modifica({ observatii: e.target.value })} placeholder="ex. contul pentru plată" style={{ width: '100%' }} /></div>
+              </div>
+            </div>
+
+            {poateScrie && (
+              <div style={card}>
+                <div style={{ fontWeight: 600, marginBottom: 8 }}>Trimite chiriașilor</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-ghost" disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
+                  <button className="btn btn-primary" disabled={!!ocupat || !randuri.length} onClick={pregateste}>
+                    {ocupat === 'pdf' ? 'Se pregătește…' : pdf ? '1 · Pregătește din nou PDF-ul' : '1 · Pregătește PDF-ul'}
+                  </button>
+                </div>
+                {pdf && (
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ fontSize: 13, color: '#2e7d32', marginBottom: 6 }}>✓ PDF gata ({Math.round(pdf.file.size / 1024)} KB): calculul + copiile facturilor.</div>
+                    {pdf.avertismente && <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 8 }}>⚠ {pdf.avertismente}</div>}
+                    <div style={{ fontSize: 13, background: '#f8f9fb', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', marginBottom: 10 }}>{mesaj}</div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button className="btn btn-primary" onClick={trimiteWhatsApp}><i className="ti ti-brand-whatsapp" /> 2 · Trimite pe WhatsApp</button>
+                      <button className="btn btn-ghost" onClick={copiaza}>Copiază mesajul</button>
+                      <a className="btn btn-ghost" href={pdf.url} target="_blank" rel="noreferrer">Vezi PDF</a>
+                      <button className="btn btn-ghost" onClick={descarca}>Descarcă PDF</button>
+                    </div>
+                    {!trimisa && <button className="btn btn-primary" style={{ marginTop: 12, background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {isAdmin && (
+          <div style={{ marginTop: 20 }}>
+            <button className="btn btn-ghost btn-sm" onClick={() => setSetari((v) => !v)}><i className="ti ti-settings" /> Setări mesaj {setari ? '▲' : '▼'}</button>
+            {setari && (
+              <div style={{ ...card, marginTop: 8 }}>
+                <label style={eticheta}>Textul mesajului. Poți folosi: {'{luna}'} {'{spatiu}'} {'{total}'} {'{termen}'}</label>
+                <textarea rows={4} style={{ width: '100%' }} value={cfg.sablon || ''} onChange={(e) => setCfg((x) => ({ ...x, sablon: e.target.value }))} />
+                <label style={{ ...eticheta, marginTop: 8 }}>Termen de plată implicit (zile de la trimitere)</label>
+                <input type="number" min={1} max={60} value={cfg.termenZile} onChange={(e) => setCfg((x) => ({ ...x, termenZile: e.target.value }))} style={{ width: 100 }} />
+                <div style={{ marginTop: 10 }}><button className="btn btn-primary btn-sm" onClick={salveazaSetari}>Salvează setările</button></div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

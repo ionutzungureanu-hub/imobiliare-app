@@ -10,8 +10,9 @@ export const MODULE = [
 
   { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Clienți', scurt: 'Clienți', section: 'Portofoliu', def: { d: true, m: true, h: true } },
   { key: 'spatii',      to: '/spatii',             paths: ['/spatii'], icon: 'ti-building', label: 'Imobile și spații', section: 'Portofoliu', def: { d: true, m: false, h: true } },
-  { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Portofoliu', def: { d: true, m: false, h: false } },
   { key: 'contracte',   to: '/contracte',          paths: ['/contracte'], icon: 'ti-file-text', label: 'Contracte', section: 'Portofoliu', def: { d: true, m: false, h: true } },
+  { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Portofoliu', def: { d: true, m: false, h: false } },
+
   { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Chiriași', def: { d: true, m: false, h: false } },
   { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Chiriași', badge: 'cereri', def: { d: true, m: true, h: true } },
 
@@ -19,13 +20,14 @@ export const MODULE = [
   { key: 'nota',        to: '/nota-administratie', paths: ['/nota-administratie'], icon: 'ti-droplet', label: '2 · Notă apă bloc', section: 'Ciclul lunar', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: '3 · Facturare', section: 'Ciclul lunar', def: { d: true, m: false, h: true } },
   { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi utilități (e-mail)', scurt: 'Utilități', section: 'Ciclul lunar', def: { d: true, m: false, h: false } },
-  { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-file-import', label: 'Furnizori (facturi primite)', section: 'Ciclul lunar', adminOnly: true, inMeniu: false, def: { d: true, m: false, h: true } },
+  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii (utilități)', scurt: 'Fișa lunii', section: 'Ciclul lunar', def: { d: true, m: true, h: true } },
+  { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-file-import', label: 'Furnizori (facturi primite)', inMeniu: false, section: 'Ciclul lunar', adminOnly: true, def: { d: true, m: false, h: true } },
   // Nota de calcul: pe desktop face parte din Facturi; pe mobil e pagină separată (bara de jos)
   { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Ciclul lunar', inMeniu: false, def: { d: true, m: true, h: true } },
 
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-books', label: 'Bibliotecă', section: 'Documente', def: { d: true, m: true, h: true } },
-  { key: 'firme',      to: '/firme',             paths: ['/firme'], icon: 'ti-building-bank', label: 'Registru firme', scurt: 'Firme', section: 'Documente', inMeniu: false, def: { d: true, m: false, h: false } },
   { key: 'rapoarte',    to: '/rapoarte',           paths: ['/rapoarte'], icon: 'ti-chart-bar', label: 'Rapoarte', section: 'Documente', def: { d: true, m: false, h: true } },
+  { key: 'firme',      to: '/firme',             paths: ['/firme'], icon: 'ti-building-bank', label: 'Registru firme', scurt: 'Firme', section: 'Documente', inMeniu: false, def: { d: true, m: false, h: false } },
 
   { key: 'utilizatori', to: '/utilizatori',        paths: ['/utilizatori'], icon: 'ti-user-cog', label: 'Utilizatori și acces', section: 'Administrare', adminOnly: true, fix: true, def: { d: true, m: false, h: true } },
   { key: 'acces',       to: '/acces',              paths: ['/acces'], icon: 'ti-key', label: 'Acces imobile', section: 'Administrare', adminOnly: true, inMeniu: false, fix: true, def: { d: true, m: false, h: false } },

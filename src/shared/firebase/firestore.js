@@ -236,6 +236,22 @@ export const getRulareFacturi = async (id) => {
   return s.exists() ? { id: s.id, ...s.data() } : null
 }
 
+// ── FIȘA LUNII (utilități pe spațiu și lună) ──
+export const idFisa = (spatiuId, luna) => `${spatiuId}_${luna}`
+// Căutare prin interogare cu egalități (un get pe un document inexistent ar fi respins de reguli pentru nivelurile mici)
+export const getFisa = async (imobilId, spatiuId, luna) => {
+  const r = await scoped('fise_luna', [where('spatiuId', '==', spatiuId), where('luna', '==', luna)], imobilId)
+  return r[0] || null
+}
+export const saveFisa = async (data) =>
+  setDoc(doc(db, 'fise_luna', idFisa(data.spatiuId, data.luna)), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
+export const getConfigFisa = async () => {
+  const s = await getDoc(doc(db, 'config', 'fisa_luna'))
+  return s.exists() ? s.data() : null
+}
+export const saveConfigFisa = async (data) =>
+  setDoc(doc(db, 'config', 'fisa_luna'), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
+
 // ── CONTOARE ───────────────────────────────────────────────────
 export const getContoare = async (spatiuId) => scoped('contoare', [where('spatiuId', '==', spatiuId)])
 export const deleteContor = async (id) =>
