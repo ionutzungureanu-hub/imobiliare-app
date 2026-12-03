@@ -79,10 +79,21 @@ export default function FisaLunii() {
         setFacturi(fact)
         if (existenta) { setFisa(existenta); setIncarc(false); return }
         const de = adaugaZile(`${luna}-01`, -10), pana = adaugaZile(`${luna}-28`, 13)
-        const propuse = ['energie', 'gaz'].map((t) => fact
-          .filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && f.tipServiciu === t && !esteCorectie(f) && (f.dataEmitere || '') >= de && (f.dataEmitere || '') <= pana)
-          .sort((a, b) => String(b.dataEmitere).localeCompare(String(a.dataEmitere)))[0]).filter(Boolean)
-        setFisa({ randuri: propuse.map(dinFactura), termen: adaugaZile(isoZi(new Date()), Number(cfg.termenZile) || 10), observatii: '', stare: 'draft', nou: true })
+        const ale = fact.filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && !esteCorectie(f))
+        // energie/gaz: ultima factură din jurul lunii; internet/telefonie: toate facturile emise în luna aleasă, însumate pe furnizor
+        const propuseEG = ['energie', 'gaz'].map((t) => ale
+          .filter((f) => f.tipServiciu === t && (f.dataEmitere || '') >= de && (f.dataEmitere || '') <= pana)
+          .sort((a, b) => String(b.dataEmitere).localeCompare(String(a.dataEmitere)))[0]).filter(Boolean).map(dinFactura)
+        const grup = {}
+        ale.filter((f) => ['internet', 'telefonie'].includes(f.tipServiciu) && String(f.dataEmitere || '').slice(0, 7) === luna)
+          .forEach((f) => { (grup[`${f.tipServiciu}|${f.furnizor}`] ||= []).push(f) })
+        const propuseT = Object.values(grup).map((l) => ({
+          ...dinFactura(l[0]), id: `f_${l[0].id}`.slice(0, 60),
+          denumire: `${ETICHETE[l[0].tipServiciu]}${l.length > 1 ? ` (${l.length} facturi)` : ''}`, perioada: '', consum: null, unitate: '',
+          suma: Math.round(l.reduce((a, f) => a + (Number(f.totalCuTva) || 0), 0) * 100) / 100,
+        }))
+        const propuse = [...propuseEG, ...propuseT]
+        setFisa({ randuri: propuse, termen: adaugaZile(isoZi(new Date()), Number(cfg.termenZile) || 10), observatii: '', stare: 'draft', nou: true })
         setMurdar(true)
       } catch (e) { toast(mesajEroare(e, 'Încărcare fișă'), 'error') }
       if (!anulat) setIncarc(false)
