@@ -220,6 +220,11 @@ export const deleteLocConsum = async (id) =>
   deleteDoc(doc(db, 'locuri_consum', id))
 
 // ── FACTURI DE UTILITĂȚI (primite pe e-mail, scrise de server) ──
+// Furnizori (cei care ne trimit facturi): citire pentru conturile cu acces, scriere doar administrator (reguli)
+export const getFurnizori = async () => _map(await getDocs(collection(db, 'furnizori')))
+export const addFurnizor = (data) => addDoc(collection(db, 'furnizori'), stripUndefined({ ...data, creatLa: serverTimestamp() }))
+export const updateFurnizor = (id, data) => updateDoc(doc(db, 'furnizori', id), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
+export const deleteFurnizor = (id) => deleteDoc(doc(db, 'furnizori', id))
 export const getFacturiUtilitati = async (imobilId = null) => scoped('facturi', [], imobilId)
 export const updateFacturaUtilitati = async (id, data) =>
   updateDoc(doc(db, 'facturi', id), stripUndefined(data))

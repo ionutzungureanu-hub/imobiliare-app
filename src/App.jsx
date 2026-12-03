@@ -35,6 +35,7 @@ const EntitatiEmitente           = lazy(() => import('./modules/facturare/pages/
 const LocuriConsum = lazy(() => import('./modules/administrare/pages/LocuriConsum'))
 const FacturiUtilitati = lazy(() => import('./modules/administrare/pages/FacturiUtilitati'))
 const FisaLunii = lazy(() => import('./modules/administrare/pages/FisaLunii'))
+const Furnizori = lazy(() => import('./modules/administrare/pages/Furnizori'))
 const FacturiTest = lazy(() => import('./modules/administrare/pages/FacturiTest'))
 const IstoricModificari          = lazy(() => import('./modules/administrare/pages/IstoricVerificare'))
 const RegistruFirme              = lazy(() => import('./modules/administrare/pages/RegistruFirme'))
@@ -117,7 +118,7 @@ export default function App() {
               <Route path="audit"            element={<Garda k="audit"><IstoricModificari /></Garda>} />
               <Route path="firme"            element={<Garda k="firme"><RegistruFirme /></Garda>} />
               <Route path="entitati"         element={<Garda k="entitati"><EntitatiEmitente /></Garda>} />
-              <Route path="furnizori"        element={<Navigate to="/facturi?tab=furnizori" replace />} />
+              <Route path="furnizori"        element={<Garda k="furnizori"><Furnizori /></Garda>} />
             </Route>
           </Routes>
         </Suspense>

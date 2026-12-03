@@ -101,6 +101,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stareConfirmare', 'confirmatLa', 'confirmatDe', 'imobilId', 'spatiuId', 'locConsumId', 'titular'])
         && (isAdmin() || request.resource.data.imobilId == resource.data.imobilId);
     }
+    // Furnizorii (PPC, Digi, E.ON…): fără imobilId, pentru că servesc mai multe imobile. Îi citește orice cont cu acces, îi modifică doar administratorul.
+    match /furnizori/{id} {
+      allow read:  if canAny();
+      allow write: if isAdmin();
+    }
     match /facturi_rulari/{id} {
       allow read: if isAdmin();
       allow write: if false;

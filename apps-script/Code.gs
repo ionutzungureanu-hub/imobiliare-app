@@ -87,7 +87,11 @@ function _dateBase64(data) {
 function _text(part, tip) {
   if (!part) return '';
   if (part.mimeType === tip && part.body && part.body.data) {
-    return Utilities.newBlob(Utilities.base64DecodeWebSafe(part.body.data)).getDataAsString('UTF-8');
+    var d = part.body.data; // serviciul avansat poate da fie șir base64url, fie bytes
+    try {
+      var bytes = (typeof d === 'string') ? Utilities.base64DecodeWebSafe(d) : d;
+      return Utilities.newBlob(bytes).getDataAsString('UTF-8');
+    } catch (e) { Logger.log('Nu pot decoda textul: ' + e.message); return ''; }
   }
   var o = '';
   (part.parts || []).forEach(function (p) { o += _text(p, tip); });

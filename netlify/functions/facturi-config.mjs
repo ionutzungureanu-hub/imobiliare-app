@@ -27,9 +27,15 @@ export const handler = async (event) => {
     const s = await getFirestore().doc('config/facturi_email').get()
     d = s.exists ? s.data() : {}
   } catch (e) { console.error('facturi-config:', e.message) } // la eroare se folosesc valorile implicite
+  // Domeniile furnizorilor din Rentis (pagina Furnizori) se adaugă la lista de expeditori
+  let dinFurnizori = []
+  try {
+    const f = await getFirestore().collection('furnizori').get()
+    dinFurnizori = f.docs.filter((x) => x.data().activ !== false).flatMap((x) => (Array.isArray(x.data().domenii) ? x.data().domenii : []))
+  } catch (e) { console.error('facturi-config furnizori:', e.message) }
   const zile = Number(d.zileIstoric)
   const cfg = {
-    expeditori: lista(d.expeditori, IMPLICIT.expeditori),
+    expeditori: [...new Set([...lista(d.expeditori, IMPLICIT.expeditori), ...lista(dinFurnizori, [])])],
     redirectionari: lista(d.redirectionari, IMPLICIT.redirectionari),
     subiecteIgnorate: lista(d.subiecteIgnorate, IMPLICIT.subiecteIgnorate),
     zileIstoric: zile >= 1 && zile <= 400 ? Math.round(zile) : IMPLICIT.zileIstoric,

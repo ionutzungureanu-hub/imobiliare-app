@@ -7,7 +7,6 @@ const EmiteFacturaUtilitati = lazy(() => import('./EmiteFacturaUtilitati'))
 const NotaCalcul            = lazy(() => import('../../administrare/pages/NotaCalcul'))
 const FacturiEmise          = lazy(() => import('./FacturiEmise'))
 const FacturareLunara       = lazy(() => import('./FacturareLunara'))
-const FurnizoriFacturi      = lazy(() => import('./FurnizoriFacturi'))
 const Incasari              = lazy(() => import('./Incasari'))
 const IndexareAnuala        = lazy(() => import('./IndexareAnuala'))
 
@@ -18,7 +17,6 @@ const TABURI = [
   { id: 'chirie',   icon: 'ti-file-plus', label: 'Factură chirie',     sub: 'persoane juridice', C: EmiteFactura },
   { id: 'utilitati',icon: 'ti-receipt',   label: 'Factură utilități',  sub: 'din citiri',        C: EmiteFacturaUtilitati },
   { id: 'nota',     icon: 'ti-calculator',label: 'Notă de calcul',     sub: 'persoane fizice',   C: NotaCalcul },
-  { id: 'furnizori', icon: 'ti-file-import', label: 'Furnizori', sub: 'facturi primite', C: FurnizoriFacturi, adminOnly: true },
   { id: 'istoric',  icon: 'ti-files',     label: 'Istoric facturi',    sub: 'emise',             C: FacturiEmise },
 ]
 

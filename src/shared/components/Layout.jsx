@@ -6,6 +6,7 @@ import GlobalSearch from './GlobalSearch'
 import ErrorBoundary from './ErrorBoundary'
 import { getIndexuriPrimite, getCereriPortal } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
+import { moduleDinCale } from '../config/moduleCatalog'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
 
 const Badge = ({ n }) => n > 0 ? (
@@ -50,20 +51,20 @@ export default function Layout() {
     getCereriPortal('nou').then(l => setCereriNoi(l.length)).catch(() => {})
   }, [location.pathname])
   const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'cereri' ? cereriNoi : 0
-  const [inchise, setInchise] = useState(() => {
-    // Administrarea e strânsă implicit; după prima alegere se ține minte starea fiecărui grup
-    try { const v = localStorage.getItem('nav_inchise'); return v === null ? ['Administrare'] : JSON.parse(v) } catch { return ['Administrare'] }
-  })
-  const toggleGrup = sec => setInchise(prev => {
-    const nou = prev.includes(sec) ? prev.filter(x => x !== sec) : [...prev, sec]
-    try { localStorage.setItem('nav_inchise', JSON.stringify(nou)) } catch {}
-    return nou
-  })
   const { moduleMeniu, bara } = useMeniu()
   // Meniul decide ce se vede (Setări → Administrare meniu)
   const nav = moduleMeniu().map(m => ({ to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
   const MOBILE_NAV = bara().map(m => ({ to: m.to, icon: m.icon, label: m.scurt || m.label, badge: m.badge }))
-  let lastSection = ''
+  // Meniul are un singur element pe secțiune; paginile secțiunii apar ca file deasupra conținutului
+  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Facturare': 'ti-receipt', 'Rapoarte': 'ti-chart-bar', 'Administrare': 'ti-settings' }
+  const sectiuni = []
+  nav.forEach(m => {
+    let g = sectiuni.find(x => x.nume === m.section)
+    if (!g) { g = { nume: m.section, items: [] }; sectiuni.push(g) }
+    g.items.push(m)
+  })
+  const sectiuneActiva = moduleDinCale(location.pathname)?.section
+  const taburiSectiune = sectiuni.find(g => g.nume === sectiuneActiva)?.items || []
 
   return (
     <ToastProvider>
@@ -85,30 +86,16 @@ export default function Layout() {
           </div>
 
           <nav className="sidebar-nav" aria-label="Meniu principal">
-            {nav.map(item => {
-              const showSection = item.section !== lastSection
-              if (showSection) lastSection = item.section
-              const activ = nav.some(n => n.section === item.section && location.pathname.startsWith(n.to))
-              const inchis = inchise.includes(item.section) && !activ
-              const singur = nav.filter(n => n.section === item.section).length === 1
+            {sectiuni.map(g => {
+              const total = g.items.reduce((t, m) => t + nrBadge(m.badge), 0)
               return (
-                <div key={item.to}>
-                  {showSection && (
-                    <div className="nav-section" onClick={() => !singur && toggleGrup(item.section)}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: singur ? 'default' : 'pointer', userSelect: 'none', marginTop: 8 }}>
-                      {item.section}
-                      {!singur && <i className={`ti ${inchis ? 'ti-chevron-right' : 'ti-chevron-down'}`} style={{ fontSize: 12 }} />}
-                    </div>
-                  )}
-                  {!inchis && (
-                    <NavLink to={item.to} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-                      onClick={() => setSidebarOpen(false)}>
-                      <i className={`ti ${item.icon}`} />
-                      {item.label}
-                      {item.badge && <Badge n={nrBadge(item.badge)} />}
-                    </NavLink>
-                  )}
-                </div>
+                <NavLink key={g.nume} to={g.items[0].to}
+                  className={() => `nav-item${sectiuneActiva === g.nume ? ' active' : ''}`}
+                  onClick={() => setSidebarOpen(false)}>
+                  <i className={`ti ${ICON_SECTIUNE[g.nume] || g.items[0].icon}`} />
+                  {g.nume}
+                  {total > 0 && <Badge n={total} />}
+                </NavLink>
               )
             })}
           </nav>
@@ -139,6 +126,22 @@ export default function Layout() {
             <GlobalSearch isAdmin={isAdmin} isMobile={isMobile} />
             <div className="topbar-right" id="topbar-actions" />
           </div>
+          {taburiSectiune.length > 1 && (
+            <div role="tablist" aria-label="Pagini din secțiune" style={{ display: 'flex', gap: 2, background: 'var(--white)', borderBottom: '1px solid var(--border)', padding: '0 20px', overflowX: 'auto' }}>
+              {taburiSectiune.map(t => {
+                const on = moduleDinCale(location.pathname)?.key === t.key
+                return (
+                  <NavLink key={t.key} to={t.to} role="tab" aria-selected={on} style={{
+                    padding: '12px 16px', whiteSpace: 'nowrap', textDecoration: 'none', fontSize: 13, fontWeight: 600,
+                    borderBottom: `3px solid ${on ? 'var(--blue)' : 'transparent'}`, color: on ? 'var(--blue)' : 'var(--slate)',
+                  }}>
+                    {t.label}
+                    {t.badge && nrBadge(t.badge) > 0 && <span style={{ marginLeft: 6, background: '#9B2C2C', color: '#fff', borderRadius: 10, fontSize: 11, fontWeight: 700, padding: '1px 7px' }}>{nrBadge(t.badge)}</span>}
+                  </NavLink>
+                )
+              })}
+            </div>
+          )}
           <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
         </div>
 
