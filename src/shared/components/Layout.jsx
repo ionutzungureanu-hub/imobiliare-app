@@ -56,7 +56,7 @@ export default function Layout() {
   const nav = moduleMeniu().map(m => ({ to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
   const MOBILE_NAV = bara().map(m => ({ to: m.to, icon: m.icon, label: m.scurt || m.label, badge: m.badge }))
   // Meniul are un singur element pe secțiune; paginile secțiunii apar ca file deasupra conținutului
-  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Facturare': 'ti-receipt', 'Rapoarte': 'ti-chart-bar', 'Administrare': 'ti-settings' }
+  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Facturare': 'ti-receipt', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
   const sectiuni = []
   nav.forEach(m => {
     let g = sectiuni.find(x => x.nume === m.section)
@@ -171,7 +171,7 @@ function getPageTitle(path) {
     '/utilitati-mobile': 'Citire rapidă', '/citire': 'Citire indexuri', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Fișa lunii', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi',
     '/nota-calcul': 'Notă de calcul', '/nota-administratie': 'Notă apă bloc',
     '/validare-indexuri': 'Validare indexuri',
-    '/biblioteca': 'Bibliotecă', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',
+    '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',
     '/emite': 'Factură chirie',
     '/emite-utilitati': 'Factură utilități', '/emise': 'Facturi emise',
     '/furnizori': 'Furnizori', '/utilizatori': 'Utilizatori', '/config': 'Configurare',

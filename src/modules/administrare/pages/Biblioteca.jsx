@@ -269,7 +269,7 @@ export default function Biblioteca() {
 
   return (
     <>
-      <Topbar title="Bibliotecă documente" subtitle="Documente organizate pe entități și ani" />
+      <Topbar title="Arhivă documente" subtitle="Toate actele, organizate pe entități și ani" />
 
       <div className="content">
         {/* Tab-uri */}

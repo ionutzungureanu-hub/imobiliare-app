@@ -3,7 +3,7 @@
 // d = vizibil pe desktop · m = vizibil pe mobil · h = apare pe pagina Acasă (cartonașe)
 // badge = 'indexuri' | 'cereri' (număr afișat lângă link)
 // fix = nu poate fi ascuns · adminOnly = doar administratorul general · inMeniu:false = nu apare ca link în meniu
-export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Facturare', 'Rapoarte', 'Administrare']
+export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Facturare', 'Rapoarte', 'Arhivă documente', 'Administrare']
 
 export const MODULE = [
   { key: 'dashboard',   to: '/dashboard',          paths: ['/dashboard'], icon: 'ti-layout-dashboard', label: 'Dashboard', scurt: 'Acasă', section: 'Acasă', fix: true, def: { d: true, m: true, h: true } },
@@ -25,7 +25,7 @@ export const MODULE = [
   // Nota de calcul: pe desktop face parte din Facturi; pe mobil e pagină separată (bara de jos)
   { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Facturare', inMeniu: false, def: { d: true, m: true, h: true } },
 
-  { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-books', label: 'Bibliotecă (toate actele)', section: 'Administrare', def: { d: true, m: true, h: true } },
+  { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
   { key: 'rapoarte',    to: '/rapoarte',           paths: ['/rapoarte'], icon: 'ti-chart-bar', label: 'Rapoarte', section: 'Rapoarte', def: { d: true, m: false, h: true } },
   { key: 'firme',      to: '/firme',             paths: ['/firme'], icon: 'ti-building-bank', label: 'Registru firme', scurt: 'Firme', section: 'Administrare', inMeniu: false, def: { d: true, m: false, h: false } },
 

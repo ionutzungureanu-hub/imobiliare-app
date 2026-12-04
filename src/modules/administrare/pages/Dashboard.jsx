@@ -29,7 +29,7 @@ const GRUPURI = [
     itemi: [
       { to: '/nota-calcul',        icon: 'ti-calculator', label: 'Notă calcul' },
       { to: '/nota-administratie', icon: 'ti-droplet',    label: 'Notă apă bloc' },
-      { to: '/biblioteca',         icon: 'ti-books',      label: 'Bibliotecă' },
+      { to: '/biblioteca',         icon: 'ti-books',      label: 'Arhivă documente' },
       { to: '/contracte',          icon: 'ti-file-text',  label: 'Contracte', desktopOnly: true },
       { to: '/rapoarte',           icon: 'ti-chart-bar',  label: 'Rapoarte', desktopOnly: true },
     ],

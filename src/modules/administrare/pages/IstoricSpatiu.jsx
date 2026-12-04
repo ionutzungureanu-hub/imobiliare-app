@@ -232,7 +232,7 @@ export default function IstoricSpatiu() {
             {documente.length === 0 ? (
               <div className="empty">
                 <i className="ti ti-files" />
-                <p>Niciun document. Adaugă din <strong>Bibliotecă → Imobile</strong>.</p>
+                <p>Niciun document. Adaugă din <strong>Arhivă documente → Imobile</strong>.</p>
               </div>
             ) : documente.map(doc => (
               <div key={doc.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
