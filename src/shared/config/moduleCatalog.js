@@ -19,9 +19,9 @@ export const MODULE = [
   { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri'], icon: 'ti-bolt', label: 'Citire indexuri', scurt: 'Citire', section: 'Facturare', badge: 'indexuri', def: { d: true, m: true, h: true } },
   { key: 'nota',        to: '/nota-administratie', paths: ['/nota-administratie'], icon: 'ti-droplet', label: 'Notă apă bloc', section: 'Facturare', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Facturare', def: { d: true, m: false, h: true } },
-  { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Facturare', def: { d: true, m: false, h: false } },
-  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii', scurt: 'Fișa lunii', section: 'Facturare', def: { d: true, m: true, h: true } },
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-plug-connected', label: 'Furnizori', section: 'Furnizori', def: { d: true, m: false, h: false } },
+  { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Furnizori', def: { d: true, m: false, h: false } },
+  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii', scurt: 'Fișa lunii', section: 'Facturare', def: { d: true, m: true, h: true } },
   // Nota de calcul: pe desktop face parte din Facturi; pe mobil e pagină separată (bara de jos)
   { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Facturare', inMeniu: false, def: { d: true, m: true, h: true } },
 
