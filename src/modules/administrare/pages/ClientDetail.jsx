@@ -9,6 +9,7 @@ import {
 import { fmtDate, whatsappLink } from '../../../shared/utils'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { esteActiv } from '../services/registruUtils'
+import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 
 const fmtIso = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
 const azi = () => new Date().toISOString().slice(0, 10)
@@ -47,7 +48,7 @@ export default function ClientDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
-  const { user } = useAuth()
+  const { user, isAdmin, canWrite } = useAuth()
 
   const [client, setClient] = useState(null)
   const [spatii, setSpatii] = useState([])
@@ -249,6 +250,11 @@ export default function ClientDetail() {
             )
           })}
           <button className="btn btn-ghost btn-sm" onClick={() => navigate('/contracte')}><i className="ti ti-external-link" /> Deschide registrul de contracte</button>
+        </Sectiune>
+
+        <Sectiune icon="ti-folder" titlu="Documente">
+          <DocumenteEntitate entityType="client" entityId={id} entityNume={client.nume} tip={pj ? 'PJ' : 'PF'}
+            poate={isAdmin || (client.imobile || []).some(i => canWrite(i))} />
         </Sectiune>
 
         <Sectiune icon="ti-messages" titlu="Conversație și note" nr={conversatie.length} deschisImplicit={conversatie.length > 0}>

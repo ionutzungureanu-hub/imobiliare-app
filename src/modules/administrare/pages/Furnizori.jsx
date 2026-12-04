@@ -6,6 +6,7 @@ import { useImobile } from '../../../shared/hooks/useImobile'
 import { getFurnizori, addFurnizor, updateFurnizor, deleteFurnizor, getLocuriConsum, getFacturiUtilitati } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
+import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 
 const UZUALI = [
   { nume: 'PPC', categorii: ['energie', 'gaz'], domenii: ['ppcgroup.com', 'ppcenergy.ro'] },
@@ -133,7 +134,7 @@ export default function Furnizori() {
                 </span>}
               </div>
               <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', padding: '0 12px', overflowX: 'auto' }}>
-                {['Date', 'Locuri de consum', 'Facturi primite'].map(t => <button key={t} style={tabStil(tab === t)} onClick={() => setTab(t)}>{t}</button>)}
+                {['Date', 'Locuri de consum', 'Facturi primite', 'Acte'].map(t => <button key={t} style={tabStil(tab === t)} onClick={() => setTab(t)}>{t}</button>)}
               </div>
               <div style={{ padding: 16, fontSize: 14, lineHeight: 1.9 }}>
                 {tab === 'Date' && (
@@ -151,6 +152,7 @@ export default function Furnizori() {
                     <tbody>{locuriF.map(l => <tr key={l.id}><td>{numeImobil(l.imobilId)}</td><td>{et(l.categorie)}</td><td>{l.codClient || '–'}</td><td style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || '–'}</td></tr>)}</tbody>
                   </table>
                 ))}
+                {tab === 'Acte' && <DocumenteEntitate entityType="furnizor" entityId={furn.id} entityNume={furn.nume} tip="furnizor" poate={isAdmin} />}
                 {tab === 'Facturi primite' && (facturiF.length === 0 ? <span style={{ color: '#666' }}>Nicio factură primită de la acest furnizor.</span> : (
                   <table>
                     <thead><tr><th>Emisă</th><th>Nr. factură</th><th>Imobil</th><th style={{ textAlign: 'right' }}>Total (lei)</th><th>Stare</th></tr></thead>

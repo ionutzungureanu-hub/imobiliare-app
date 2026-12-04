@@ -298,6 +298,17 @@ export const getDocumente = async (entityType = null, entityId = null) => {
     .sort((a, b) => (b.uploadatLa?.seconds || 0) - (a.uploadatLa?.seconds || 0))
 }
 
+// Actele unei entități anume (client / imobil); pentru imobil se dă imobilId ca să nu se interogheze toate imobilele
+export const getDocumenteDe = async (entityType, entityId, imobilId = null) =>
+  (await scoped('documente', [where('entityType', '==', entityType), where('entityId', '==', entityId)], imobilId))
+    .sort((a, b) => (b.uploadatLa?.seconds || 0) - (a.uploadatLa?.seconds || 0))
+// Actele furnizorilor nu au imobil: citire pentru conturile cu acces, scriere doar administrator (reguli)
+export const getDocumenteFurnizor = async (furnizorId) =>
+  _map(await getDocs(query(collection(db, 'documente'), where('entityType', '==', 'furnizor'), where('entityId', '==', furnizorId))))
+    .sort((a, b) => (b.uploadatLa?.seconds || 0) - (a.uploadatLa?.seconds || 0))
+export const addDocumentFurnizor = async (data) =>
+  addDoc(collection(db, 'documente'), stripUndefined({ ...data, entityType: 'furnizor', uploadatLa: serverTimestamp() }))
+
 const imobilDocument = async (data) => {
   if (data.imobilId) return data
   const t = data.entityType, id = data.entityId

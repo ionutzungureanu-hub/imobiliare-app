@@ -13,6 +13,7 @@ import {
   addClientToSpatiu, removeClientFromSpatiu, updateClientRolInSpatiu, updateContractClient
 } from '../../../shared/firebase/firestore'
 import DocumentUpload from '../../../shared/components/DocumentUpload'
+import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 
 const ROLURI = ['Chiriaș principal', 'Co-chiriaș', 'Garant', 'Reprezentant', 'Asociat', 'Altul']
 
@@ -30,7 +31,7 @@ const emptySpatiu = (imobilId = '', managerId = '') => ({
 export default function Spatii() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, user, canWrite } = useAuth()
 
   const [allImobile, setAllImobile] = useState([])
   const [allSpatii,  setAllSpatii]  = useState([])
@@ -298,6 +299,13 @@ export default function Spatii() {
                   )}
                 </div>
               </div>
+
+              <details style={{ borderBottom: '1px solid var(--border)' }}>
+                <summary style={{ padding: '10px 20px', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}><i className="ti ti-folder" /> Documente imobil</summary>
+                <div style={{ padding: '4px 20px 14px' }}>
+                  <DocumenteEntitate entityType="imobil" entityId={im.id} entityNume={im.nume} tip="imobil" imobilId={im.id} poate={isAdmin || canWrite(im.id)} />
+                </div>
+              </details>
 
               {/* Spații */}
               <div>

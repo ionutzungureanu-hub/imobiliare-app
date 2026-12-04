@@ -150,10 +150,14 @@ service cloud.firestore {
     match /contracte_drafturi/{id}{ allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
     // Documente: pe imobil (clienți, imobile) sau pe firmă emitentă (entityType == 'entitate', fără imobil)
     match /documente/{id} {
-      allow read:   if rd(1) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)));
-      allow create: if wr(2) || (request.resource.data.get('entityType', '') == 'entitate' && entAcc(request.resource.data.get('entityId', null)));
-      allow update: if (rd(2) && wr(2)) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)));
-      allow delete: if rd(2) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)));
+      allow read:   if rd(1) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)))
+                       || (resource.data.get('entityType', '') == 'furnizor' && canAny());
+      allow create: if wr(2) || (request.resource.data.get('entityType', '') == 'entitate' && entAcc(request.resource.data.get('entityId', null)))
+                       || (request.resource.data.get('entityType', '') == 'furnizor' && isAdmin());
+      allow update: if (rd(2) && wr(2)) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)))
+                       || (resource.data.get('entityType', '') == 'furnizor' && isAdmin());
+      allow delete: if rd(2) || (resource.data.get('entityType', '') == 'entitate' && entAcc(resource.data.get('entityId', null)))
+                       || (resource.data.get('entityType', '') == 'furnizor' && isAdmin());
     }
     match /note/{id}              { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
     match /emailuri/{id}          { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
