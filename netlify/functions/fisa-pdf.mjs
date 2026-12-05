@@ -46,7 +46,9 @@ export const handler = async (event) => {
     const pdfuri = []
     const randuri = []
     for (const r of fisa.randuri || []) {
-      randuri.push({ denumire: r.denumire, furnizor: r.furnizor, perioada: r.perioada, consum: r.consum, unitate: r.unitate, suma: Number(r.suma) || 0 })
+      const cpV = Number(String(r.cpVechi ?? '').replace(',', '.')), cpN = Number(String(r.cpNou ?? '').replace(',', '.'))
+      const cp = r.cpNou != null && r.cpNou !== '' && r.cpVechi != null && r.cpVechi !== '' && Number.isFinite(cpV) && Number.isFinite(cpN) && cpN >= cpV ? Math.round((cpN - cpV) * 1000) / 1000 : null
+      randuri.push({ denumire: r.denumire, furnizor: r.furnizor, perioada: r.perioada, consum: cp != null ? cp : r.consum, unitate: r.unitate, suma: Number(r.suma) || 0 })
       try {
         if (r.tip === 'factura' && r.facturaId) {
           const f = await db.doc(`facturi/${String(r.facturaId).replace(/\//g, '')}`).get()

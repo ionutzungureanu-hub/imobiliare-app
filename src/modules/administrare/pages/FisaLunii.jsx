@@ -5,9 +5,10 @@ import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { auth, storage } from '../../../shared/firebase/config'
-import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa } from '../../../shared/firebase/firestore'
+import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, htmlEmail } from '../services/cartonas'
+import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas } from '../services/fisaCalcul'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
@@ -30,6 +31,9 @@ const dinFactura = (f) => ({
   denumire: (ETICHETE[f.tipServiciu] || 'Utilitate') + (esteCorectie(f) ? ` (${f.tipFactura})` : ''),
   furnizor: f.furnizor || '', perioada: perioadaText(f), consum: f.consum ?? null, unitate: f.unitateConsum || '',
   suma: Number(f.totalCuTva) || 0,
+  // datele din factură, păstrate în rând pentru calcul și cartonaș
+  sumaFactura: Number(f.totalCuTva) || 0, pret: f.pretFinalCuTva ?? null, unitPret: f.unitatePret || '', pcs: f.pcs ?? null, consumKwh: f.consumKwh ?? null,
+  idxV: f.indexVechi ?? null, idxN: f.indexNou ?? null,
 })
 
 export default function FisaLunii() {
@@ -48,6 +52,8 @@ export default function FisaLunii() {
   const [murdar, setMurdar] = useState(false)
   const [pdf, setPdf] = useState(null)         // { file, url, avertismente }
   const [carton, setCarton] = useState(null)   // { file, url, mesaj, html, fara }
+  const [cfgCarton, setCfgCarton] = useState(null)
+  const [anterior, setAnterior] = useState({})  // tip utilitate -> { nou, luna }: indexul nou din ultima fișă trimisă
   const [ocupat, setOcupat] = useState('')
   const [altele, setAltele] = useState(false)
   const [setari, setSetari] = useState(false)
@@ -57,6 +63,7 @@ export default function FisaLunii() {
   const spatiiImobil = useMemo(() => spatii.filter((s) => s.imobilId === imobilId), [spatii, imobilId])
   useEffect(() => { if (spatiuId && !spatiiImobil.some((s) => s.id === spatiuId)) setSpatiuId(spatiiImobil.length === 1 ? spatiiImobil[0].id : '') }, [spatiiImobil])
   useEffect(() => { try { localStorage.setItem('fisa_sel', JSON.stringify({ imobilId, spatiuId })) } catch { /* ignorat */ } }, [imobilId, spatiuId])
+  useEffect(() => { getConfigCartonas().then((c) => setCfgCarton(c)).catch(() => {}) }, [])
   useEffect(() => { getConfigFisa().then((c) => c && setCfg((x) => ({ ...x, ...c }))).catch(() => {}) }, [])
 
   const spatiu = spatii.find((s) => s.id === spatiuId)
@@ -76,9 +83,18 @@ export default function FisaLunii() {
     ;(async () => {
       setIncarc(true); setPdf(null); setCarton(null); setMurdar(false)
       try {
-        const [fact, existenta] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna)])
+        const [fact, existenta, fiseSp] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna), getFiseSpatiu(imobilId, spatiuId).catch(() => [])])
         if (anulat) return
         setFacturi(fact)
+        // index vechi = indexul nou din ultima fișă TRIMISĂ (oricâte luni în urmă), per tip de utilitate
+        const ant = {}
+        fiseSp.filter((x) => x.stare === 'trimisa' && String(x.luna) < luna).sort((a, b) => String(b.luna).localeCompare(String(a.luna)))
+          .forEach((x) => (x.randuri || []).forEach((r) => {
+            if (r.cpNou == null || r.cpNou === '') return
+            const t = detaliiRand(r, fact).tip
+            if (!ant[t]) ant[t] = { nou: r.cpNou, luna: x.luna }
+          }))
+        setAnterior(ant)
         if (existenta) { setFisa(existenta); setIncarc(false); return }
         const de = adaugaZile(`${luna}-01`, -10), pana = adaugaZile(`${luna}-28`, 13)
         const ale = fact.filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && !esteCorectie(f))
@@ -186,7 +202,11 @@ export default function FisaLunii() {
       const r = await fetch('/.netlify/functions/factura-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, fisaId: idFisa(spatiuId, luna) }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || `Eroare ${r.status}`)
-      const date = dateCartonas({ adresa: imobil?.adresa || imobil?.nume || '', spatiu: spatiu?.denumire || '', luna: numeLuna(luna), randuri, total, linkuri: d.linkuri || {}, facturi })
+      const randuriC = randuri.map((r) => {
+        const t = detaliiRand(r, facturi).tip
+        return { ...r, detalii: liniiDetaliu(r, facturi, setareCartonas(cfgCarton, spatiuId, t), anterior[t]?.nou ?? null) }
+      })
+      const date = dateCartonas({ adresa: imobil?.adresa || imobil?.nume || '', spatiu: spatiu?.denumire || '', luna: numeLuna(luna), randuri: randuriC, total, linkuri: d.linkuri || {}, facturi })
       const blob = await deseneazaPng(date, '/logo-rentis.png')
       setCarton({
         file: new File([blob], `Cartonas-${idCurat((spatiu?.denumire || 'spatiu').replace(/\s+/g, '-'))}-${luna}.png`, { type: 'image/png' }),
@@ -266,6 +286,27 @@ export default function FisaLunii() {
             {randuri.map((r) => {
               const f = r.facturaId ? facturi.find((x) => x.id === r.facturaId) : null
               const fara = r.tip === 'factura' && f && !f.pdfPath
+              const det = detaliiRand(r, facturi)
+              const areConsum = r.tip === 'factura' && ['energie', 'gaz'].includes(det.tip)
+              const vechiImpl = anterior[det.tip]?.nou ?? null
+              const cp = consumPropriu(r, vechiImpl)
+              const sumaF = det.sumaFactura
+              const difera = sumaF != null && Math.abs(nrDin(r.suma) - sumaF) > 0.005
+              const fn = (v, z = 5) => Number(v).toLocaleString('ro-RO', { maximumFractionDigits: z })
+              const dinFact = [
+                det.idxV != null && det.idxN != null ? `index ${fn(det.idxV, 3)} → ${fn(det.idxN, 3)}` : '',
+                det.consum != null ? `consum ${fn(det.consum, 3)} ${det.unitate || ''}${det.unitPret === 'lei/kWh' && det.unitate === 'mc' && det.consumKwh != null ? ` (${fn(det.consumKwh, 2)} kWh)` : ''}` : '',
+                det.pret != null ? `preț ${fn(det.pret)} ${det.unitPret || 'lei/unitate'}` : '',
+                sumaF != null ? `total factură ${lei(sumaF)} lei` : '',
+              ].filter(Boolean)
+              const editeazaCp = (camp, v) => {
+                const nou = { ...r, cpVechi: r.cpVechi ?? vechiImpl ?? '', [camp]: v }
+                const patch = { cpVechi: nou.cpVechi, [camp]: v }
+                const sNoua = sumaDinConsumPropriu(nou, det, vechiImpl)
+                if (sNoua != null) patch.suma = sNoua
+                setRand(r.id, patch)
+              }
+              const revino = () => setRand(r.id, { cpVechi: null, cpNou: null, suma: sumaF ?? r.suma })
               return (
                 <div key={r.id} style={card}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
@@ -286,13 +327,31 @@ export default function FisaLunii() {
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      {r.tip === 'manual'
-                        ? <input inputMode="decimal" value={r.suma} disabled={!editabil} placeholder="0,00" onChange={(e) => setRand(r.id, { suma: e.target.value })} style={{ width: 100, textAlign: 'right', fontSize: 16 }} />
+                      {editabil
+                        ? <input inputMode="decimal" value={r.suma} placeholder="0,00" onChange={(e) => setRand(r.id, { suma: e.target.value })} style={{ width: 100, textAlign: 'right', fontSize: 16, fontWeight: 700 }} />
                         : <div style={{ fontWeight: 700, fontSize: 16 }}>{lei(r.suma)}</div>}
                       <div style={{ fontSize: 11, color: '#999' }}>lei</div>
+                      {difera && <div style={{ fontSize: 11, color: '#a15c00' }}>modificat</div>}
+                      {editabil && r.tip === 'factura' && (difera || r.cpNou != null) && <button className="btn btn-ghost btn-sm" style={{ marginTop: 2, fontSize: 11 }} onClick={revino}>Revino la factură</button>}
                       {editabil && <button className="btn btn-ghost btn-sm" style={{ marginTop: 4 }} onClick={() => stergeRand(r.id)} title="Scoate rândul"><i className="ti ti-x" /></button>}
                     </div>
                   </div>
+                  {r.tip === 'factura' && dinFact.length > 0 && <div style={{ fontSize: 12, color: '#666', marginTop: 8, paddingTop: 6, borderTop: '1px dashed #eee' }}>Din factură: {dinFact.join(' · ')}</div>}
+                  {r.tip === 'factura' && !areConsum && ['internet', 'telefonie'].includes(det.tip) && <div style={{ fontSize: 12, color: '#777', marginTop: 6 }}>Sumă fixă: o poți modifica în câmpul din dreapta.</div>}
+                  {areConsum && (
+                    <details open={cp.nou != null} style={{ marginTop: 8 }}>
+                      <summary style={{ fontSize: 13, cursor: 'pointer', color: '#1f5fa8' }}>Consum propriu (indexurile subcontorului){cp.consum != null ? ` · ${fn(cp.consum, 3)} ${det.unitate || ''}` : ''}</summary>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, marginTop: 8 }}>
+                        <div><label style={eticheta}>Index vechi{r.cpVechi == null && vechiImpl != null ? ` (din fișa trimisă ${numeLuna(anterior[det.tip].luna)})` : ''}</label>
+                          <input inputMode="decimal" disabled={!editabil} value={r.cpVechi ?? vechiImpl ?? ''} onChange={(e) => editeazaCp('cpVechi', e.target.value)} style={{ width: '100%' }} /></div>
+                        <div><label style={eticheta}>Index nou</label>
+                          <input inputMode="decimal" disabled={!editabil} value={r.cpNou ?? ''} onChange={(e) => editeazaCp('cpNou', e.target.value)} style={{ width: '100%' }} /></div>
+                      </div>
+                      {cp.vechi != null && cp.nou != null && cp.nou < cp.vechi && <div style={{ fontSize: 12, color: '#9b2c2c', marginTop: 6 }}>Indexul nou e mai mic decât cel vechi.</div>}
+                      {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) == null && <div style={{ fontSize: 12, color: '#a15c00', marginTop: 6 }}>Factura nu are preț unitar{det.unitPret === 'lei/kWh' && det.unitate === 'mc' ? ' sau PCS' : ''}: introdu suma manual.</div>}
+                      {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) != null && <div style={{ fontSize: 12, color: '#2e7d32', marginTop: 6 }}>Suma calculată: {fn(cp.consum, 3)} {det.unitate} × {fn(det.pret)} {det.unitPret} = {lei(sumaDinConsumPropriu(r, det, vechiImpl))} lei</div>}
+                    </details>
+                  )}
                 </div>
               )
             })}

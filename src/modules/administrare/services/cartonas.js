@@ -38,7 +38,7 @@ export function dateCartonas({ adresa, spatiu, luna, randuri, total, linkuri = {
     adresa: adresa || spatiu || 'Locație',
     subtitlu: [adresa && spatiu ? spatiu : '', `Consumuri ${luna}`].filter(Boolean).join(' · '),
     luna,
-    randuri: randuri.map((r) => ({ tip: tipRand(r, facturi), denumire: r.denumire, suma: Number(String(r.suma ?? '').replace(',', '.')) || 0, link: linkuri[r.id] || '' })),
+    randuri: randuri.map((r) => ({ tip: tipRand(r, facturi), denumire: r.denumire, suma: Number(String(r.suma ?? '').replace(',', '.')) || 0, link: linkuri[r.id] || '', detalii: r.detalii || [] })),
     total,
   }
 }
@@ -68,10 +68,11 @@ export async function deseneazaPng(date, logoUrl) {
   mic.font = `27px ${FONT}`
   const linSub = infasoara(mic, date.subtitlu, W - 2 * M)
 
-  const HEADER = 190, ROW = 122
+  const HEADER = 190
+  const inaltimi = date.randuri.map((r) => Math.max(104, 26 + 30 + (r.detalii.length + (r.link ? 1 : 0)) * 33 + 30))
   const yAdresa = HEADER + 62
   const yRanduri = yAdresa + linAdresa.length * 50 + linSub.length * 36 + 36
-  const yTotal = yRanduri + date.randuri.length * ROW + 24
+  const yTotal = yRanduri + inaltimi.reduce((a, b) => a + b, 0) + 24
   const FOOT = 150
   const H = Math.max(900, yTotal + 150 + 40 + FOOT)
 
@@ -95,18 +96,23 @@ export async function deseneazaPng(date, logoUrl) {
   linSub.forEach((l, i) => ctx.fillText(l, M, ySub + 24 + i * 36))
 
   // rânduri
+  let y = yRanduri
   date.randuri.forEach((r, i) => {
-    const y = yRanduri + i * ROW
     ctx.fillStyle = CULORI.border; ctx.fillRect(M, y, W - 2 * M, 2)
-    ctx.save(); ctx.translate(M + 6, y + (ROW - 54) / 2 + 2); ctx.scale(54 / 64, 54 / 64)
+    ctx.save(); ctx.translate(M + 6, y + 22); ctx.scale(54 / 64, 54 / 64)
     ctx.strokeStyle = CULORI.gold; ctx.lineWidth = 4.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     ;(ICOANE[r.tip] || ICOANE.altul).forEach((d) => ctx.stroke(new Path2D(d)))
     ctx.restore()
+    const yn = y + 26 + 30
     ctx.fillStyle = CULORI.text; ctx.font = `bold 31px ${FONT}`
-    ctx.fillText(r.denumire, M + 96, y + (r.link ? 56 : 71))
-    if (r.link) { ctx.fillStyle = CULORI.goldDark; ctx.font = `24px ${FONT}`; ctx.fillText('Vezi factura (link în mesaj)', M + 96, y + 92) }
+    ctx.fillText(r.denumire, M + 96, yn)
+    let yl = yn + 34
+    ctx.font = `24px ${FONT}`
+    r.detalii.forEach((l) => { ctx.fillStyle = CULORI.slate; ctx.fillText(l, M + 96, yl); yl += 33 })
+    if (r.link) { ctx.fillStyle = CULORI.goldDark; ctx.fillText('Vezi factura (link în mesaj)', M + 96, yl) }
     ctx.fillStyle = CULORI.navy; ctx.font = `bold 31px ${FONT}`; ctx.textAlign = 'right'
-    ctx.fillText(`${lei(r.suma)} lei`, W - M, y + 71); ctx.textAlign = 'left'
+    ctx.fillText(`${lei(r.suma)} lei`, W - M, yn); ctx.textAlign = 'left'
+    y += inaltimi[i]
   })
 
   // total
@@ -129,7 +135,7 @@ const incarcImagineSigur = (src) => incarcaImagine(src).catch(() => null)
 
 // Mesajul care însoțește imaginea: linkurile dintr-o imagine nu se apasă, deci le scriem și în text.
 export function mesajCuLinkuri(date, intro = '') {
-  const linii = date.randuri.map((r) => `• ${r.denumire}: ${lei(r.suma)} lei${r.link ? `\n   Factura: ${r.link}` : ''}`)
+  const linii = date.randuri.map((r) => `• ${r.denumire}: ${lei(r.suma)} lei${(r.detalii || []).map((l) => `\n   ${l}`).join('')}${r.link ? `\n   Factura: ${r.link}` : ''}`)
   return [intro, `*${date.adresa}* – consumuri ${date.luna}`, '', ...linii, '', `*Total de plată: ${lei(date.total)} lei*`].filter((x, i) => i > 0 || x).join('\n')
 }
 
@@ -143,7 +149,8 @@ export function htmlEmail(date, origin) {
                 <tr>
                   <td width="46" valign="middle" style="width:46px;padding:16px 8px 16px 0;border-top:1px solid ${CULORI.border};"><img src="${origin}/cartonas/ico-${r.tip}.png" width="32" height="32" alt="" style="display:block;border:0;"></td>
                   <td valign="middle" style="padding:16px 8px;border-top:1px solid ${CULORI.border};">
-                    <div style="${F}font-size:16px;line-height:22px;font-weight:bold;color:${CULORI.text};">${esc(r.denumire)}</div>${r.link ? `
+                    <div style="${F}font-size:16px;line-height:22px;font-weight:bold;color:${CULORI.text};">${esc(r.denumire)}</div>${(r.detalii || []).map((l) => `
+                    <div style="${F}font-size:13px;line-height:19px;color:${CULORI.slate};">${esc(l)}</div>`).join('')}${r.link ? `
                     <a href="${esc(r.link)}" style="display:inline-block;margin-top:4px;${F}font-size:14px;line-height:20px;color:${CULORI.goldDark};text-decoration:underline;">Vezi factura</a>` : ''}
                   </td>
                   <td align="right" valign="middle" style="padding:16px 0 16px 8px;border-top:1px solid ${CULORI.border};white-space:nowrap;"><div style="${F}font-size:17px;line-height:24px;font-weight:bold;color:${CULORI.navy};">${lei(r.suma)} lei</div></td>

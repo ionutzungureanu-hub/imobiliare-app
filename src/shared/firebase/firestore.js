@@ -248,6 +248,8 @@ export const getFisa = async (imobilId, spatiuId, luna) => {
   const r = await scoped('fise_luna', [where('spatiuId', '==', spatiuId), where('luna', '==', luna)], imobilId)
   return r[0] || null
 }
+// Toate fișele unui spațiu (pentru indexul vechi de la ultima fișă trimisă)
+export const getFiseSpatiu = async (imobilId, spatiuId) => scoped('fise_luna', [where('spatiuId', '==', spatiuId)], imobilId)
 export const saveFisa = async (data) =>
   setDoc(doc(db, 'fise_luna', idFisa(data.spatiuId, data.luna)), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
 export const getConfigFisa = async () => {
@@ -256,6 +258,14 @@ export const getConfigFisa = async () => {
 }
 export const saveConfigFisa = async (data) =>
   setDoc(doc(db, 'config', 'fisa_luna'), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
+
+// Ce se vede pe cartonaș (bife pe tip de utilitate, implicit și excepții pe spațiu) — editat doar de administrator
+export const getConfigCartonas = async () => {
+  const s = await getDoc(doc(db, 'config', 'cartonas'))
+  return s.exists() ? s.data() : null
+}
+export const saveConfigCartonas = async (data) =>
+  setDoc(doc(db, 'config', 'cartonas'), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
 
 // ── CONTOARE ───────────────────────────────────────────────────
 export const getContoare = async (spatiuId) => scoped('contoare', [where('spatiuId', '==', spatiuId)])
