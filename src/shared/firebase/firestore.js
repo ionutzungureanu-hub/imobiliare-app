@@ -902,6 +902,9 @@ export const getComunicariClient = async (clientId) => {
 }
 export const addComunicare = async (d) =>
   addDoc(collection(db, 'comunicari'), stripUndefined({ ...(await cuImobil(d)), trimisLa: serverTimestamp() }))
+// Notează o trimitere făcută din aplicație (WhatsApp, cartonaș, PDF). Nu blochează fluxul dacă nu reușește.
+export const logTrimitere = ({ tip, canal, spatiuId, imobilId, clientNume = '', detalii = '' }) =>
+  addComunicare({ tip, canal, spatiuId, imobilId, clientNume, subiect: detalii, trimisde: auth.currentUser?.email || '' }).catch((e) => console.warn('istoric trimiteri', e))
 
 
 // ══ ACCES PE IMOBIL ════════════════════════════════════════════

@@ -140,7 +140,6 @@ export default function ClientDetail() {
             {telefonPrincipal && <a className="btn btn-ghost btn-sm" href={`tel:${telefonPrincipal}`}><i className="ti ti-phone" /> Sună</a>}
             {wa && <a className="btn btn-success btn-sm" href={whatsappLink(wa, `Bună ziua, ${client.nume}!`)} target="_blank" rel="noreferrer"><i className="ti ti-brand-whatsapp" /> WhatsApp</a>}
             {emailPrincipal && <a className="btn btn-ghost btn-sm" href={`mailto:${emailPrincipal}`}><i className="ti ti-mail" /> Email</a>}
-            <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/comunicare?client=${id}`)}><i className="ti ti-send" /> Scrie mesaj</button>
             <button className="btn btn-ghost btn-sm" onClick={() => navigate(pj ? `/facturi?tab=chirie&clientId=${id}` : `/facturi?tab=nota&clientId=${id}`)}>
               <i className={`ti ${pj ? 'ti-file-plus' : 'ti-calculator'}`} /> {pj ? 'Emite factură' : 'Notă de calcul'}
             </button>

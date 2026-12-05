@@ -15,7 +15,6 @@ const Dashboard          = lazy(() => import('./modules/administrare/pages/Dashb
 const Clienti             = lazy(() => import('./modules/administrare/pages/Clienti'))
 const ClientDetail        = lazy(() => import('./modules/administrare/pages/ClientDetail'))
 const Spatii               = lazy(() => import('./modules/administrare/pages/Spatii'))
-const Comunicare = lazy(() => import('./modules/administrare/pages/Comunicare'))
 const Citire = lazy(() => import('./modules/administrare/pages/Citire'))
 const NotaCalcul               = lazy(() => import('./modules/administrare/pages/NotaCalcul'))
 const PortalSetari                   = lazy(() => import('./modules/administrare/pages/PortalSetari'))
@@ -93,7 +92,6 @@ export default function App() {
               <Route path="clienti"          element={<Garda k="clienti"><Clienti /></Garda>} />
               <Route path="clienti/:id"      element={<Garda k="clienti"><ClientDetail /></Garda>} />
               <Route path="spatii"           element={<Garda k="spatii"><Spatii /></Garda>} />
-              <Route path="comunicare"       element={<Garda k="comunicare"><Comunicare /></Garda>} />
               <Route path="citire"           element={<Garda k="citire"><Citire /></Garda>} />
               <Route path="utilitati"        element={<Navigate to="/citire" replace />} />
               <Route path="nota-calcul"      element={<RouteNota />} />

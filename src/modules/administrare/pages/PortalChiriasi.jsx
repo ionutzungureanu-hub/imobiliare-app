@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ref as stRef, getDownloadURL } from 'firebase/storage'
-import { storage } from '../../../shared/firebase/config'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
@@ -10,40 +8,34 @@ import { SceletTabel } from '../../../shared/components/Schelet'
 import StareGoala from '../../../shared/components/StareGoala'
 import {
   getImobile, getSpatii, getPortale, savePortal, setPortalActiv, genTokenPortal,
-  getCereriPortal, updateCererePortal, deleteCererePortal, getIndexuriPrimite, logAudit, getContoareSpatiu,
+  getIndexuriPrimite, getContoareSpatiu, getComunicari, getClienti, logTrimitere,
 } from '../../../shared/firebase/firestore'
 import { MESAJ_IMPLICIT, mesajPortal, numeContor } from '../services/portalMesaj'
 
-const TIPURI = { sesizare: 'Sesizare', informare: 'Informare', document: 'Document' }
-const STATUSE = { nou: 'Nou', in_lucru: 'În lucru', rezolvat: 'Rezolvat' }
-const PRIOR = { normala: 'Normală', urgenta: 'Urgentă' }
-const dataIso = (iso) => iso ? new Date(iso).toLocaleString('ro-RO', { dateStyle: 'short', timeStyle: 'short' }) : ''
 const dataRo = (ts) => ts?.seconds ? new Date(ts.seconds * 1000).toLocaleString('ro-RO', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+const ETICHETE_TRIMITERE = { link_indexuri: 'Link indexuri', cartonas: 'Cartonaș consumuri', pdf: 'PDF utilități', mesaj: 'E-mail' }
 
 export default function PortalChiriasi() {
   const toast = useToast()
-  const { canWrite, canAdmin, profile: profil } = useAuth()
-  const [notaDeschisa, setNotaDeschisa] = useState('')
-  const [notaText, setNotaText] = useState('')
-  const [istoricSp, setIstoricSp] = useState('')
+  const { canWrite } = useAuth()
 
   const [tab, setTab]         = useState('linkuri')
   const [imobile, setImobile] = useState([])
   const [spatii, setSpatii]   = useState([])
   const [portale, setPortale] = useState([])
-  const [cereri, setCereri]   = useState([])
+  const [istoric, setIstoric] = useState([])
+  const [clienti, setClienti] = useState([])
   const [indexuri, setIndexuri] = useState(0)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy]       = useState('')
   const [copiat, setCopiat]   = useState('')
-  const [filtruCereri, setFiltruCereri] = useState('nou')
   const [nou, setNou] = useState(null) // { sp, contoare, bife, mesaj }
 
   const load = async () => {
     setLoading(true)
     try {
-      const [im, sp, po, ce, ix] = await Promise.all([getImobile(), getSpatii(), getPortale(), getCereriPortal(), getIndexuriPrimite('asteptare')])
-      setImobile(im); setSpatii(sp); setPortale(po); setCereri(ce); setIndexuri(ix.length)
+      const [im, sp, po, ix, ist, cl] = await Promise.all([getImobile(), getSpatii(), getPortale(), getIndexuriPrimite('asteptare'), getComunicari().catch(() => []), getClienti().catch(() => [])])
+      setImobile(im); setSpatii(sp); setPortale(po); setIndexuri(ix.length); setIstoric(ist); setClienti(cl)
     } catch (e) { console.error(e); toast(mesajEroare(e, 'Eroare la încărcare'), 'error') }
     setLoading(false)
   }
@@ -96,38 +88,14 @@ export default function PortalChiriasi() {
     try { await navigator.clipboard.writeText(link(p)); setCopiat(p.id); setTimeout(() => setCopiat(''), 1800) }
     catch { toast('Nu am putut copia.', 'error') }
   }
-  const eu = () => (profil?.nume || profil?.username || profil?.email || 'Utilizator')
-  const actualizeaza = async (c, patch, mesaj) => {
-    try {
-      const intrare = { at: new Date().toISOString(), de: eu(), text: mesaj }
-      await updateCererePortal(c.id, { ...patch, istoric: [...(c.istoric || []), intrare] })
-      logAudit({ actiune: 'modificare', tip: 'sesizare', id: c.id, imobilId: c.imobilId, rezumat: `${numeSpatiu(c.spatiuId)}: ${mesaj}` })
-      await load()
-    } catch (e) { console.error(e); toast(mesajEroare(e), 'error') }
+  const chiriasSpatiu = (spatiuId) => {
+    const sp = spatii.find(x => x.id === spatiuId)
+    return (sp?.clienti || []).filter(c => c.activ !== false).map(c => clienti.find(x => x.id === c.clientId)?.nume).filter(Boolean).join(', ')
   }
-  const schimbaStatus = (c, status) => actualizeaza(c, { status }, `Status: ${STATUSE[status]}`)
-  const preia = (c) => actualizeaza(c, { status: 'in_lucru', responsabil: eu() }, `Preluat de ${eu()}`)
-  const setPrioritate = (c) => {
-    const p = c.prioritate === 'urgenta' ? 'normala' : 'urgenta'
-    return actualizeaza(c, { prioritate: p }, `Prioritate: ${PRIOR[p]}`)
+  const noteaza = async (p, canal) => {
+    await logTrimitere({ tip: 'link_indexuri', canal, spatiuId: p.spatiuId, imobilId: p.imobilId, clientNume: chiriasSpatiu(p.spatiuId), detalii: 'Link pentru transmiterea indexurilor' })
+    getComunicari().then(setIstoric).catch(() => {})
   }
-  const adaugaNota = async (c) => {
-    if (!notaText.trim()) return
-    await actualizeaza(c, {}, `Notă: ${notaText.trim()}`)
-    setNotaText(''); setNotaDeschisa('')
-  }
-  const sterge = async (c) => {
-    if (!confirm('Ștergi această cerere?')) return
-    try { await deleteCererePortal(c.id); await load() } catch (e) { toast(mesajEroare(e), 'error') }
-  }
-
-  const deschide = async (f) => {
-    try { window.open(await getDownloadURL(stRef(storage, f.path)), '_blank', 'noopener') }
-    catch (e) { console.error(e); toast(mesajEroare(e, 'Nu s-a putut deschide fișierul'), 'error') }
-  }
-
-  const nouNr = cereri.filter(c => c.status !== 'rezolvat').length
-  const cereriVizibile = cereri.filter(c => filtruCereri === 'toate' || (c.status || 'nou') === filtruCereri)
 
   return (
     <>
@@ -165,7 +133,7 @@ export default function PortalChiriasi() {
 
       <div className="content">
         <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid var(--border)', marginBottom: 18 }}>
-          {[['linkuri', 'Linkuri spații'], ['cereri', `Cereri primite${nouNr ? ` (${nouNr})` : ''}`]].map(([k, l]) => (
+          {[['linkuri', 'Linkuri spații'], ['istoric', `Istoric trimiteri (${istoric.length})`]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               background: 'none', border: 'none', padding: '0 0 10px', cursor: 'pointer', fontWeight: tab === k ? 700 : 500,
               color: tab === k ? 'var(--blue)' : 'var(--slate)', borderBottom: tab === k ? '2px solid var(--gold)' : '2px solid transparent',
@@ -211,9 +179,9 @@ export default function PortalChiriasi() {
                                 ) : (
                                   <>
                                     <button className="btn btn-primary btn-sm" onClick={() => copiaza(p)}><i className={`ti ${copiat === p.id ? 'ti-check' : 'ti-copy'}`} /> {copiat === p.id ? 'Copiat' : 'Copiază'}</button>{' '}
-                                    <a className="btn btn-success btn-sm" target="_blank" rel="noreferrer"
+                                    <a className="btn btn-success btn-sm" target="_blank" rel="noreferrer" onClick={() => noteaza(p, 'whatsapp')}
                                       href={`https://wa.me/?text=${encodeURIComponent(mesajPortal(p, link(p)))}`}><i className="ti ti-brand-whatsapp" /></a>{' '}
-                                    <a className="btn btn-ghost btn-sm"
+                                    <a className="btn btn-ghost btn-sm" onClick={() => noteaza(p, 'email')}
                                       href={`mailto:?subject=${encodeURIComponent('Portal chiriaș')}&body=${encodeURIComponent(mesajPortal(p, link(p)))}`}><i className="ti ti-mail" /></a>{' '}
                                     {poate && (
                                       <>
@@ -237,73 +205,31 @@ export default function PortalChiriasi() {
             })}
           </>
         ) : (
-          <>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-              {[['nou', 'Noi'], ['in_lucru', 'În lucru'], ['rezolvat', 'Rezolvate'], ['toate', 'Toate']].map(([k, l]) => (
-                <button key={k} className={`btn btn-sm ${filtruCereri === k ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setFiltruCereri(k)}>{l}</button>
-              ))}
-            </div>
-            {cereriVizibile.length === 0 ? (
-              <div className="card"><StareGoala icon="ti-inbox" titlu="Nicio cerere în această listă" text="Când un chiriaș trimite o sesizare, un document sau un index din portal, apare aici." /></div>
-            ) : cereriVizibile.map(c => (
-              <div className="card" key={c.id} style={{ marginBottom: 12 }}>
-                <div className="card-body">
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                    <span className={`badge ${c.tip === 'sesizare' ? 'badge-red' : c.tip === 'document' ? 'badge-blue' : 'badge-gray'}`}>{TIPURI[c.tip] || c.tip}</span>
-                    <strong>{numeSpatiu(c.spatiuId)}</strong>
-                    <span style={{ color: 'var(--slate)', fontSize: 12 }}>{numeImobil(c.imobilId)} · {dataRo(c.dataTrimis)}</span>
-                    {c.prioritate === 'urgenta' && <span className="badge badge-red">Urgent</span>}
-                    {c.status === 'in_lucru' && <span className="badge badge-amber">În lucru</span>}
-                    {c.status === 'rezolvat' && <span className="badge badge-green">Rezolvat</span>}
-                    {c.responsabil && <span style={{ fontSize: 12, color: 'var(--slate)' }}><i className="ti ti-user" /> {c.responsabil}</span>}
-                  </div>
-                  {c.chiriasNume && <div style={{ fontSize: 13, marginBottom: 4 }}>De la: <strong>{c.chiriasNume}</strong>{c.contact ? ` · ${c.contact}` : ''}</div>}
-                  {c.text && <div style={{ whiteSpace: 'pre-wrap', fontSize: 14, marginBottom: 8 }}>{c.text}</div>}
-                  {(c.fisiere || []).length > 0 && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                      {c.fisiere.map((f, i) => (
-                        <button key={i} className="btn btn-ghost btn-sm" onClick={() => deschide(f)}><i className="ti ti-paperclip" /> {f.nume}</button>
-                      ))}
-                    </div>
-                  )}
-                  {(c.istoric || []).length > 0 && (
-                    <div style={{ borderLeft: '2px solid var(--border, #e2e8f0)', paddingLeft: 10, margin: '8px 0', fontSize: 12, color: 'var(--slate)' }}>
-                      {c.istoric.slice(-4).map((h, i) => <div key={i}>{dataIso(h.at)} · {h.de} — {h.text}</div>)}
-                      {c.istoric.length > 4 && <div>… {c.istoric.length - 4} intrări mai vechi</div>}
-                    </div>
-                  )}
-                  {notaDeschisa === c.id && (
-                    <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                      <input className="form-input" style={{ flex: 1 }} placeholder="Notă internă (nu o vede chiriașul)" value={notaText} onChange={e => setNotaText(e.target.value)} />
-                      <button className="btn btn-primary btn-sm" onClick={() => adaugaNota(c)}>Salvează</button>
-                    </div>
-                  )}
-                  {canWrite(c.imobilId) && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {(c.status || 'nou') === 'nou' && <button className="btn btn-primary btn-sm" onClick={() => preia(c)}><i className="ti ti-hand-grab" /> Preia</button>}
-                      {(c.status || 'nou') !== 'rezolvat'
-                        ? <button className="btn btn-ghost btn-sm" onClick={() => schimbaStatus(c, 'rezolvat')}><i className="ti ti-check" /> Rezolvat</button>
-                        : <button className="btn btn-ghost btn-sm" onClick={() => schimbaStatus(c, 'in_lucru')}><i className="ti ti-refresh" /> Redeschide</button>}
-                      <button className="btn btn-ghost btn-sm" onClick={() => setPrioritate(c)}><i className="ti ti-flag" /> {c.prioritate === 'urgenta' ? 'Fă normală' : 'Urgent'}</button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => { setNotaDeschisa(notaDeschisa === c.id ? '' : c.id); setNotaText('') }}><i className="ti ti-note" /> Notă</button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => setIstoricSp(istoricSp === c.spatiuId ? '' : c.spatiuId)}><i className="ti ti-history" /> Istoric spațiu</button>
-                      {canAdmin(c.imobilId) && <button className="btn btn-danger btn-sm" onClick={() => sterge(c)}><i className="ti ti-trash" /></button>}
-                    </div>
-                  )}
-                  {istoricSp === c.spatiuId && (
-                    <div style={{ marginTop: 10, fontSize: 12.5, background: 'var(--bg, #f8fafc)', borderRadius: 8, padding: 10 }}>
-                      <strong>Toate sesizările pentru {numeSpatiu(c.spatiuId)}</strong>
-                      {cereri.filter(x => x.spatiuId === c.spatiuId).map(x => (
-                        <div key={x.id} style={{ marginTop: 4 }}>
-                          {dataRo(x.dataTrimis)} · {TIPURI[x.tip] || x.tip} · <em>{STATUSE[x.status || 'nou']}</em>{x.responsabil ? ` · ${x.responsabil}` : ''} — {(x.text || '').slice(0, 80)}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+          <div className="card">
+            {istoric.length === 0 ? (
+              <StareGoala icon="ti-history" titlu="Nicio trimitere înregistrată" text="Aici apar linkurile de indexuri, cartonașele și PDF-urile trimise chiriașilor." />
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead><tr><th>Data</th><th>Chiriaș · spațiu</th><th>Ce s-a trimis</th><th>Canal</th></tr></thead>
+                  <tbody>
+                    {istoric.map(h => {
+                      const nume = h.clientNume || clienti.find(c => c.id === h.clientId)?.nume || chiriasSpatiu(h.spatiuId)
+                      const sp = h.spatiuId ? numeSpatiu(h.spatiuId) : ''
+                      return (
+                        <tr key={h.id}>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{dataRo(h.trimisLa)}</td>
+                          <td style={{ fontWeight: 600 }}>{[nume, sp].filter(Boolean).join(' – ') || '—'}</td>
+                          <td style={{ fontSize: 13 }}>{ETICHETE_TRIMITERE[h.tip] || 'Mesaj'}{h.subiect ? <span style={{ color: 'var(--slate)' }}> · {h.subiect}</span> : ''}</td>
+                          <td style={{ fontSize: 13 }}>{h.canal === 'whatsapp' ? 'WhatsApp' : 'E-mail'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </>
+            )}
+          </div>
         )}
       </div>
     </>

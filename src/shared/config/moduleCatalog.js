@@ -12,8 +12,7 @@ export const MODULE = [
   { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri', '/nota-administratie'], icon: 'ti-bolt', label: 'Indexuri consum', scurt: 'Citire', section: 'Clienți', badge: 'indexuri', def: { d: true, m: true, h: true } },
   { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Registru lunar', scurt: 'Registru', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Clienți', def: { d: true, m: false, h: true } },
-  { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Clienți', def: { d: true, m: false, h: false } },
-  { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Clienți', badge: 'cereri', def: { d: true, m: true, h: true } },
+  { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'nota',        to: '/nota-administratie', paths: [], icon: 'ti-droplet', label: 'Notă apă bloc', section: 'Clienți', inMeniu: false, def: { d: true, m: true, h: true } },
   { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Clienți', inMeniu: false, def: { d: true, m: true, h: true } },
 
