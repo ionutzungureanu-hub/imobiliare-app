@@ -139,6 +139,12 @@ export function mesajCuLinkuri(date, intro = '') {
   return [intro, `*${date.adresa}* – consumuri ${date.luna}`, '', ...linii, '', `*Total de plată: ${lei(date.total)} lei*`].filter((x, i) => i > 0 || x).join('\n')
 }
 
+// Mesajul scurt de la WhatsApp: doar linkurile facturilor (sumele sunt deja în imagine). Gol dacă niciun rând nu are link.
+export function mesajDoarLinkuri(date) {
+  const cu = date.randuri.filter((r) => r.link)
+  return cu.length ? `Facturile: ${cu.map((r) => `${r.denumire} ${r.link}`).join(' · ')}` : ''
+}
+
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 // E-mail HTML (tabele + stiluri inline). `origin` = adresa aplicației, de unde se iau logo-ul și iconițele PNG.
