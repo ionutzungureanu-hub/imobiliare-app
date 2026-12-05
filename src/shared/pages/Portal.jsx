@@ -1,9 +1,6 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ref as stRef, uploadBytes } from 'firebase/storage'
-import { storage } from '../firebase/config'
-import { getPortalPublic, saveIndexPrimit, saveCererePortal } from '../firebase/firestore'
-import { extractIndexFromImage, fileToBase64 } from '../../modules/administrare/services/ocrService'
+import { getPortalPublic, saveIndexPrimit } from '../firebase/firestore'
 
 export default function Portal() {
   const { token }     = useParams()
@@ -11,56 +8,10 @@ export default function Portal() {
   const [contoare,    setContoare]    = useState([])
   const [ultimeCitiri,setUltimeCitiri]= useState({}) // contorId → ultima citire
   const [valori,      setValori]      = useState({})  // contorId → index introdus
-  const [poze,        setPoze]        = useState({})  // contorId → { preview, status }
   const [loading,     setLoading]     = useState(true)
   const [sending,     setSending]     = useState(false)
   const [trimis,      setTrimis]      = useState(false)
   const [error,       setError]       = useState('')
-  const cameraRefs    = useRef({})
-
-  // ── Documente + sesizări ─────────────────────────────────────
-  const [tipMsg,   setTipMsg]   = useState('sesizare')
-  const [textMsg,  setTextMsg]  = useState('')
-  const [numeMsg,  setNumeMsg]  = useState('')
-  const [contactMsg, setContactMsg] = useState('')
-  const [fisiere,  setFisiere]  = useState([])
-  const [sendingMsg, setSendingMsg] = useState(false)
-  const [msgTrimis, setMsgTrimis]   = useState(false)
-  const [errMsg,   setErrMsg]   = useState('')
-  const MAX_FIS = 5, MAX_MB = 10
-  const TIPURI_OK = /^(image\/|application\/pdf|application\/msword|application\/vnd\.openxmlformats|text\/plain)/
-
-  const adaugaFisiere = (lista) => {
-    const noi = []
-    for (const f of Array.from(lista || [])) {
-      if (!TIPURI_OK.test(f.type)) { setErrMsg(`„${f.name}”: tip de fișier neacceptat (poze, PDF, Word).`); continue }
-      if (f.size > MAX_MB * 1024 * 1024) { setErrMsg(`„${f.name}” depășește ${MAX_MB} MB.`); continue }
-      noi.push(f)
-    }
-    setFisiere(prev => [...prev, ...noi].slice(0, MAX_FIS))
-  }
-
-  const handleTrimiteMsg = async () => {
-    if (!textMsg.trim() && fisiere.length === 0) { setErrMsg('Scrieți un mesaj sau atașați un document.'); return }
-    setSendingMsg(true); setErrMsg('')
-    try {
-      const urcate = []
-      for (const f of fisiere) {
-        const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-        const path = `portal/${token}/${Date.now()}_${safe}`
-        await uploadBytes(stRef(storage, path), f, { contentType: f.type })
-        urcate.push({ nume: f.name, path, tip: f.type, marime: f.size })
-      }
-      await saveCererePortal({
-        token, spatiuId: portal.spatiuId, imobilId: portal.imobilId,
-        tip: urcate.length > 0 && !textMsg.trim() ? 'document' : tipMsg,
-        text: textMsg.trim(), fisiere: urcate,
-        chiriasNume: numeMsg.trim(), contact: contactMsg.trim(),
-      })
-      setMsgTrimis(true); setTextMsg(''); setFisiere([])
-    } catch (e) { console.error(e); setErrMsg('Eroare la trimitere. Încercați din nou.') }
-    finally { setSendingMsg(false) }
-  }
 
   useEffect(() => {
     if (!token) { setError('Link invalid.'); setLoading(false); return }
@@ -79,26 +30,6 @@ export default function Portal() {
       setLoading(false)
     }).catch(() => { setError('Eroare la încărcarea portalului.'); setLoading(false) })
   }, [token])
-
-  // ── OCR din poză ────────────────────────────────────────────
-  const handlePoza = async (contorId, file) => {
-    if (!file) return
-    const preview = URL.createObjectURL(file)
-    setPoze(p => ({ ...p, [contorId]: { preview, status: 'processing' } }))
-    try {
-      const base64   = await fileToBase64(file)
-      const mimeType = file.type || 'image/jpeg'
-      const result   = await extractIndexFromImage(base64, mimeType)
-      if (result.success && result.value !== null) {
-        setValori(v => ({ ...v, [contorId]: result.value }))
-        setPoze(p => ({ ...p, [contorId]: { preview, status: 'ok', detected: result.value } }))
-      } else {
-        setPoze(p => ({ ...p, [contorId]: { preview, status: 'fail' } }))
-      }
-    } catch {
-      setPoze(p => ({ ...p, [contorId]: { preview, status: 'fail' } }))
-    }
-  }
 
   // ── Trimitere ────────────────────────────────────────────────
   const handleTrimite = async () => {
@@ -121,13 +52,9 @@ export default function Portal() {
           indexPrecedent: ultima?.index ?? null,
           consum,
           status:    'asteptare',
-          avePoza:   !!poze[c.id]?.preview,
-          // Poza NU se salvează — rămâne doar în memorie
         })
       }
       setTrimis(true)
-      // Eliberează pozele din memorie
-      Object.values(poze).forEach(p => p.preview && URL.revokeObjectURL(p.preview))
     } catch { setError('Eroare la trimitere. Încearcă din nou.') }
     finally { setSending(false) }
   }
@@ -182,7 +109,7 @@ export default function Portal() {
           <img src="/logo-rentis-mark.png" alt="Rentis" style={{ height: 40, width: 'auto' }} />
         </div>
         <h1 style={styles.titlu}>{portal?.titlu || 'Citire contoare'}</h1>
-        <p style={styles.adresare}>{portal?.adresare || 'Vă rugăm să introduceți indexurile lunare:'}</p>
+        <p style={styles.adresare}>Vă rugăm să introduceți indexurile contoarelor dvs.:</p>
       </div>
 
       {/* Contoare */}
@@ -194,7 +121,6 @@ export default function Portal() {
         ) : contoare.map(c => {
           const numeContor = c.denumire || c.tip || 'Contor fără nume'
           const ultima   = ultimeCitiri[c.id]
-          const poza     = poze[c.id]
           const valoare  = valori[c.id]
 
           return (
@@ -230,50 +156,6 @@ export default function Portal() {
                   </div>
                 )}
               </div>
-
-              {/* Poză contor */}
-              <div>
-                <label style={styles.label}>Fotografie contor <span style={{ color: '#9A978C' }}>(opțional)</span></label>
-
-                {poza?.preview ? (
-                  <div style={{ position: 'relative' }}>
-                    <img src={poza.preview} alt="Contor" style={styles.pozaPreview} />
-                    <div style={styles.ocrStatus}>
-                      {poza.status === 'processing' && '🔍 Se analizează...'}
-                      {poza.status === 'ok' && `✅ Detectat: ${poza.detected} ${c.um}`}
-                      {poza.status === 'fail' && '⚠️ Nu am putut citi — introduceți manual'}
-                    </div>
-                    <button style={styles.removePoza}
-                      onClick={() => { URL.revokeObjectURL(poza.preview); setPoze(p => ({ ...p, [c.id]: null })) }}>
-                      ✕ Elimină poza
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    {/* Camera */}
-                    <button style={styles.btnPoza}
-                      onClick={() => cameraRefs.current[c.id]?.click()}>
-                      📷 Fotografiați
-                    </button>
-                    {/* Upload */}
-                    <button style={{ ...styles.btnPoza, background: '#F3F0E8' }}
-                      onClick={() => {
-                        const inp = document.createElement('input')
-                        inp.type = 'file'; inp.accept = 'image/*'
-                        inp.onchange = e => handlePoza(c.id, e.target.files[0])
-                        inp.click()
-                      }}>
-                      🖼️ Din galerie
-                    </button>
-                    <input
-                      ref={el => cameraRefs.current[c.id] = el}
-                      type="file" accept="image/*" capture="environment"
-                      onChange={e => handlePoza(c.id, e.target.files[0])}
-                      style={{ display: 'none' }}
-                    />
-                  </div>
-                )}
-              </div>
             </div>
           )
         })}
@@ -295,60 +177,6 @@ export default function Portal() {
         <p style={{ textAlign: 'center', color: '#9A978C', fontSize: 12, marginTop: 12 }}>
           Puteți retrimite oricând dacă ați greșit.
         </p>
-
-        {/* Documente, sesizări, informări */}
-        <div style={{ ...styles.card, marginTop: 28 }}>
-          <div style={styles.cardHeader}>
-            <span style={{ fontSize: 24 }}>✉️</span>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 16, color: '#1B1B1F' }}>Mesaj sau documente</div>
-              <div style={{ fontSize: 13, color: '#6B6B70' }}>Sesizări, informări, documente pentru administrator</div>
-            </div>
-          </div>
-
-          {msgTrimis ? (
-            <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
-              <div style={{ fontSize: 40 }}>✅</div>
-              <p style={{ color: '#14213D', fontWeight: 600, margin: '8px 0 4px' }}>Mesajul a fost trimis.</p>
-              <button style={styles.btnSecondary} onClick={() => setMsgTrimis(false)}>Trimite altul</button>
-            </div>
-          ) : (
-            <>
-              <label style={styles.label}>Tip</label>
-              <select value={tipMsg} onChange={e => setTipMsg(e.target.value)}
-                style={{ ...styles.inputText, marginBottom: 14 }}>
-                <option value="sesizare">Sesizare / problemă</option>
-                <option value="informare">Informare</option>
-                <option value="document">Document</option>
-              </select>
-
-              <label style={styles.label}>Mesaj</label>
-              <textarea value={textMsg} onChange={e => setTextMsg(e.target.value)} rows={4} maxLength={3000}
-                placeholder="Descrieți pe scurt…" style={{ ...styles.inputText, resize: 'vertical', marginBottom: 14 }} />
-
-              <label style={styles.label}>Documente / poze <span style={{ color: '#9A978C' }}>(opțional, max {MAX_FIS} fișiere, {MAX_MB} MB)</span></label>
-              <input type="file" multiple accept="image/*,application/pdf,.doc,.docx,.txt"
-                onChange={e => { setErrMsg(''); adaugaFisiere(e.target.files); e.target.value = '' }}
-                style={{ marginBottom: 8, fontSize: 14 }} />
-              {fisiere.map((f, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginBottom: 4 }}>
-                  <span>📎 {f.name}</span>
-                  <button style={{ ...styles.removePoza, padding: '2px 8px' }} onClick={() => setFisiere(l => l.filter((_, j) => j !== i))}>✕</button>
-                </div>
-              ))}
-
-              <div style={{ display: 'flex', gap: 10, margin: '12px 0 14px' }}>
-                <input value={numeMsg} onChange={e => setNumeMsg(e.target.value)} placeholder="Numele dvs. (opțional)" style={{ ...styles.inputText, flex: 1 }} />
-                <input value={contactMsg} onChange={e => setContactMsg(e.target.value)} placeholder="Telefon (opțional)" inputMode="tel" style={{ ...styles.inputText, flex: 1 }} />
-              </div>
-
-              {errMsg && <div style={styles.errorBox}>{errMsg}</div>}
-              <button style={{ ...styles.btnPrimary, fontSize: 16, opacity: sendingMsg ? 0.7 : 1 }} onClick={handleTrimiteMsg} disabled={sendingMsg}>
-                {sendingMsg ? '⏳ Se trimite...' : '📤 Trimite mesajul'}
-              </button>
-            </>
-          )}
-        </div>
       </div>
     </div>
   )

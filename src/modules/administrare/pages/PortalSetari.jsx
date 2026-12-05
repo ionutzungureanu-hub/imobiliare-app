@@ -1,4 +1,5 @@
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { MESAJ_IMPLICIT, mesajPortal } from '../services/portalMesaj'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Topbar from '../../../shared/components/Topbar'
@@ -32,12 +33,12 @@ export default function PortalSetari() {
         if (p) {
           setPortal(p)
           setTitlu(p.titlu || '')
-          setAdresare(p.adresare || '')
+          setAdresare(p.mesajTrimitere || MESAJ_IMPLICIT)
           setActive(p.utilitatiActive || ctIndex.map(c => c.denumire || c.tip))
           setToken(p.token || '')
         } else {
           setTitlu(s?.denumire || '')
-          setAdresare('Bună ziua! Vă rugăm să introduceți indexurile lunare:')
+          setAdresare(MESAJ_IMPLICIT)
           setActive(ctIndex.map(c => c.denumire || c.tip))
           setToken(genToken())
         }
@@ -55,7 +56,7 @@ export default function PortalSetari() {
   const handleSave = async () => {
     setSaving(true)
     try {
-      await savePortal({ spatiuId, titlu, adresare, utilitatiActive: active, token, activ: portal ? portal.activ !== false : true })
+      await savePortal({ spatiuId, titlu, adresare: adresare.trim(), mesajTrimitere: adresare.trim(), utilitatiActive: active, token, activ: portal ? portal.activ !== false : true })
       setPortal(p => ({ ...(p || {}), token, activ: p ? p.activ !== false : true }))
       toast('Portal salvat!')
     } catch (e) { console.error(e); toast(mesajEroare(e), 'error') }
@@ -100,11 +101,11 @@ export default function PortalSetari() {
               </button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <a href={`https://wa.me/?text=${encodeURIComponent('Bună ziua! Vă rugăm să introduceți indexurile lunare folosind acest link: ' + portalUrl)}`}
+              <a href={`https://wa.me/?text=${encodeURIComponent(mesajPortal({ mesajTrimitere: adresare, contoare, utilitatiActive: active }, portalUrl))}`}
                 target="_blank" rel="noreferrer" className="btn btn-success btn-sm">
                 <i className="ti ti-brand-whatsapp" /> Trimite WhatsApp
               </a>
-              <a href={`mailto:?subject=Citire contoare&body=${encodeURIComponent('Bună ziua!\n\nVă rugăm să introduceți indexurile lunare folosind link-ul de mai jos:\n' + portalUrl)}`}
+              <a href={`mailto:?subject=Citire contoare&body=${encodeURIComponent(mesajPortal({ mesajTrimitere: adresare, contoare, utilitatiActive: active }, portalUrl))}`}
                 className="btn btn-ghost btn-sm">
                 <i className="ti ti-mail" /> Trimite Email
               </a>
@@ -128,12 +129,12 @@ export default function PortalSetari() {
                 placeholder={`ex. ${spatiu?.denumire || 'Apartament 3'}`} />
             </div>
             <div className="form-group" style={{ marginBottom: 14 }}>
-              <label>Mesaj / adresare</label>
+              <label>Mesaj de trimis (lista contoarelor se adaugă automat)</label>
               <textarea
                 value={adresare}
                 onChange={e => setAdresare(e.target.value)}
                 rows={3}
-                placeholder="ex. Bună ziua! Vă rugăm să introduceți indexurile lunare:"
+                placeholder={MESAJ_IMPLICIT}
                 style={{ resize: 'vertical' }}
               />
             </div>
