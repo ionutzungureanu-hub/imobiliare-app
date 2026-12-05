@@ -18,7 +18,7 @@ import { extractIndexFromImage, fileToBase64 } from '../services/ocrService'
 import { exportDateContoare, exportIstoricContor } from '../services/exportContoare'
 import { fmt } from '../../../shared/utils'
 import { SceletTabel } from '../../../shared/components/Schelet'
-import { useLocatieAuto } from '../../../shared/hooks/useLocatieAuto'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 
 const TODAY = new Date().toISOString().split('T')[0]
 
@@ -463,7 +463,6 @@ export default function Utilitati() {
 
   const spatiiImobil = allSpatii.filter(s => s.imobilId === imobilId)
   const imobilCurent = allImobile.find(im => im.id === imobilId)
-  const loc = useLocatieAuto({ imobile, spatii: allSpatii, imobilId, setImobilId, spatiuId, setSpatiuId })
 
   const loadContoare = useCallback(async () => {
     if (!spatiuId) return
@@ -534,41 +533,10 @@ export default function Utilitati() {
         {/* Selector */}
         <div className="card" style={{ marginBottom: 16, padding: 16 }}>
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0, display: loc.ascundeImobil ? 'none' : undefined }}>
-              <label>Imobil</label>
-              <select value={imobilId} onChange={e => {
-                const newImobilId = e.target.value
-                setImobilId(newImobilId)
-                const im = allImobile.find(i => i.id === newImobilId)
-                if (im?.unitar) {
-                  // Imobil unitar → selectează automat singurul spațiu asociat
-                  const spUnitar = allSpatii.find(s => s.imobilId === newImobilId)
-                  setSpatiuId(spUnitar?.id || '')
-                } else {
-                  setSpatiuId('')
-                }
-              }}>
-                <option value="">— Alege imobil —</option>
-                {imobile.map(im => <option key={im.id} value={im.id}>{im.nume}{im.unitar ? ' (unitar)' : ''}</option>)}
-              </select>
+            <div className="form-group" style={{ flex: 2, minWidth: 220, marginBottom: 0 }}>
+              <label>Locație</label>
+              <SelectorLocatie imobile={imobile} spatii={allSpatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} />
             </div>
-            {imobilId && (imobilCurent?.unitar || loc.ascundeSpatiu) ? (
-              <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
-                <label>Spațiu</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13 }}>
-                  <i className="ti ti-lock" style={{ fontSize: 13, color: 'var(--blue)' }} />
-                  <span style={{ fontWeight: 500 }}>{imobilCurent?.adresa ? `${imobilCurent.adresa} · ` : ''}{spatiiImobil[0]?.denumire || imobilCurent?.nume}</span>
-                </div>
-              </div>
-            ) : imobilId && (
-              <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
-                <label>Spațiu</label>
-                <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
-                  <option value="">— Alege spațiu —</option>
-                  {spatiiImobil.map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}
-                </select>
-              </div>
-            )}
             {spatiu && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', paddingBottom: 4 }}>
                 <span style={{ fontSize: 12, color: 'var(--slate)' }}>Mod:</span>

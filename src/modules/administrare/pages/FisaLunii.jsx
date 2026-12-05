@@ -4,7 +4,7 @@ import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
-import { useLocatieAuto } from '../../../shared/hooks/useLocatieAuto'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { auth, storage } from '../../../shared/firebase/config'
 import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
@@ -63,7 +63,6 @@ export default function FisaLunii() {
   useEffect(() => { if (!imobilId && imobile.length === 1) setImobilId(imobile[0].id) }, [imobile.length])
   const spatiiImobil = useMemo(() => spatii.filter((s) => s.imobilId === imobilId), [spatii, imobilId])
   useEffect(() => { if (spatiuId && !spatiiImobil.some((s) => s.id === spatiuId)) setSpatiuId(spatiiImobil.length === 1 ? spatiiImobil[0].id : '') }, [spatiiImobil])
-  const loc = useLocatieAuto({ imobile, spatii, imobilId, setImobilId, spatiuId, setSpatiuId })
   useEffect(() => { try { localStorage.setItem('fisa_sel', JSON.stringify({ imobilId, spatiuId })) } catch { /* ignorat */ } }, [imobilId, spatiuId])
   useEffect(() => { getConfigCartonas().then((c) => setCfgCarton(c)).catch(() => {}) }, [])
   useEffect(() => { getConfigFisa().then((c) => c && setCfg((x) => ({ ...x, ...c }))).catch(() => {}) }, [])
@@ -262,20 +261,13 @@ export default function FisaLunii() {
       <Topbar title="Fișa lunii (utilități)" subtitle="Strângi facturile, calculezi totalul și trimiți pe WhatsApp" />
       <div className="content" style={{ maxWidth: 760 }}>
         <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
-          {loc.ascundeSpatiu && <div style={{ gridColumn: '1 / -1', fontWeight: 600, color: '#14213D' }}>{imobile.find((i) => i.id === imobilId)?.adresa ? `${imobile.find((i) => i.id === imobilId).adresa} · ` : ''}{loc.spatiuUnic?.denumire}</div>}
-          <div style={loc.ascundeImobil ? { display: 'none' } : undefined}><label style={eticheta}>Imobil</label>
-            <select value={imobilId} onChange={(e) => { setImobilId(e.target.value); setSpatiuId('') }} style={{ width: '100%' }}>
-              <option value="">— alege —</option>{imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
-            </select></div>
-          <div style={loc.ascundeSpatiu ? { display: 'none' } : undefined}><label style={eticheta}>Spațiu / apartament</label>
-            <select value={spatiuId} onChange={(e) => setSpatiuId(e.target.value)} style={{ width: '100%' }} disabled={!imobilId}>
-              <option value="">— alege —</option>{spatiiImobil.map((s) => <option key={s.id} value={s.id}>{s.denumire}</option>)}
-            </select></div>
+          <div style={{ gridColumn: 'span 2' }}><label style={eticheta}>Locație</label>
+            <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} /></div>
           <div><label style={eticheta}>Luna (în care au sosit facturile)</label>
             <input type="month" value={luna} onChange={(e) => setLuna(e.target.value || lunaCurenta())} style={{ width: '100%' }} /></div>
         </div>
 
-        {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege imobilul și apartamentul.</p></div>}
+        {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege locația.</p></div>}
         {spatiuId && incarc && <div className="empty"><p>Se încarcă…</p></div>}
 
         {spatiuId && !incarc && fisa && (
