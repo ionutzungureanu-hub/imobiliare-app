@@ -33,10 +33,10 @@ export function tipRand(r, facturi = []) {
 }
 
 // date = { adresa, subtitlu, luna, randuri: [{ tip, denumire, suma, link }], total }
-export function dateCartonas({ adresa, spatiu, luna, randuri, total, linkuri = {}, facturi = [] }) {
+export function dateCartonas({ adresa, spatiu, chirias, luna, randuri, total, linkuri = {}, facturi = [] }) {
   return {
     adresa: adresa || spatiu || 'Locație',
-    subtitlu: [adresa && spatiu ? spatiu : '', `Consumuri ${luna}`].filter(Boolean).join(' · '),
+    subtitlu: [adresa && spatiu ? spatiu : '', chirias || '', `Consumuri ${luna}`].filter(Boolean).join(' · '),
     luna,
     randuri: randuri.map((r) => ({ tip: tipRand(r, facturi), denumire: r.denumire, suma: Number(String(r.suma ?? '').replace(',', '.')) || 0, link: linkuri[r.id] || '', detalii: r.detalii || [] })),
     total,
