@@ -10,8 +10,9 @@ import { SceletTabel } from '../../../shared/components/Schelet'
 import StareGoala from '../../../shared/components/StareGoala'
 import {
   getImobile, getSpatii, getPortale, savePortal, setPortalActiv, genTokenPortal,
-  getCereriPortal, updateCererePortal, deleteCererePortal, getIndexuriPrimite, logAudit,
+  getCereriPortal, updateCererePortal, deleteCererePortal, getIndexuriPrimite, logAudit, getContoareSpatiu,
 } from '../../../shared/firebase/firestore'
+import { MESAJ_IMPLICIT, mesajPortal, numeContor } from '../services/portalMesaj'
 
 const TIPURI = { sesizare: 'Sesizare', informare: 'Informare', document: 'Document' }
 const STATUSE = { nou: 'Nou', in_lucru: 'În lucru', rezolvat: 'Rezolvat' }
@@ -36,6 +37,7 @@ export default function PortalChiriasi() {
   const [busy, setBusy]       = useState('')
   const [copiat, setCopiat]   = useState('')
   const [filtruCereri, setFiltruCereri] = useState('nou')
+  const [nou, setNou] = useState(null) // { sp, contoare, bife, mesaj }
 
   const load = async () => {
     setLoading(true)
@@ -53,15 +55,25 @@ export default function PortalChiriasi() {
   const link = (p) => `${window.location.origin}/portal/${p.token}`
   const expirat = (p) => !!p.valabilPanaTs?.seconds && p.valabilPanaTs.seconds * 1000 < Date.now()
 
-  const creeaza = async (sp) => {
+  const deschideCreare = async (sp) => {
+    setBusy(sp.id)
+    try {
+      const ct = (await getContoareSpatiu(sp.id)).filter(c => c.mod === 'index')
+      setNou({ sp, contoare: ct, bife: ct.map(numeContor), mesaj: MESAJ_IMPLICIT })
+    } catch (e) { console.error(e); toast(mesajEroare(e, 'Nu s-au putut încărca contoarele'), 'error') }
+    setBusy('')
+  }
+  const creeaza = async () => {
+    const { sp, bife, mesaj } = nou
+    if (bife.length === 0) { toast('Bifează cel puțin un contor.', 'error'); return }
     setBusy(sp.id)
     try {
       await savePortal({
         spatiuId: sp.id, imobilId: sp.imobilId, titlu: sp.denumire || '',
-        adresare: 'Bună ziua! Puteți trimite indexurile lunare, documente sau o sesizare:',
+        mesajTrimitere: mesaj.trim() || MESAJ_IMPLICIT, utilitatiActive: bife,
         token: genTokenPortal(), activ: true,
       })
-      toast('Link creat.'); await load()
+      setNou(null); toast('Link creat.'); await load()
     } catch (e) { console.error(e); toast(mesajEroare(e, 'Nu s-a putut crea linkul'), 'error') }
     setBusy('')
   }
@@ -119,7 +131,38 @@ export default function PortalChiriasi() {
 
   return (
     <>
-      <Topbar title="Portal chiriași" subtitle="Un link pentru fiecare spațiu, valabil cât contractul" />
+<Topbar title="Portal chiriași" subtitle="Un link pentru fiecare spațiu, valabil cât contractul" />
+      {nou && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !busy && setNou(null)}>
+          <div className="modal-box" style={{ width: 440, maxWidth: '94vw' }}>
+            <h3 style={{ margin: '0 0 4px' }}>Link pentru {nou.sp.denumire}</h3>
+            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--slate)' }}>Bifează contoarele pe care le completează chiriașul.</p>
+            {nou.contoare.length === 0
+              ? <div style={{ fontSize: 13, color: 'var(--slate)', marginBottom: 14 }}>Acest spațiu nu are contoare cu index configurate.</div>
+              : nou.contoare.map(c => {
+                const n = numeContor(c)
+                return (
+                  <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 6, borderRadius: 8, border: '1px solid var(--border)', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={nou.bife.includes(n)}
+                      onChange={() => setNou(x => ({ ...x, bife: x.bife.includes(n) ? x.bife.filter(b => b !== n) : [...x.bife, n] }))} />
+                    <span style={{ fontWeight: 500 }}>{n}</span>
+                    {c.um && <span style={{ fontSize: 12, color: 'var(--slate)' }}>({c.um})</span>}
+                  </label>
+                )
+              })}
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, margin: '12px 0 4px' }}>Mesaj</label>
+            <textarea rows={3} value={nou.mesaj} onChange={e => setNou(x => ({ ...x, mesaj: e.target.value }))} style={{ width: '100%', resize: 'vertical' }} />
+            <div style={{ fontSize: 12, color: 'var(--slate)', margin: '6px 0 14px' }}>
+              Se trimite: {mesajPortal({ mesajTrimitere: nou.mesaj, contoare: nou.contoare, utilitatiActive: nou.bife }, 'link')}
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button className="btn btn-ghost" onClick={() => setNou(null)} disabled={!!busy}>Anulează</button>
+              <button className="btn btn-primary" onClick={creeaza} disabled={!!busy}>Creează link</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="content">
         <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid var(--border)', marginBottom: 18 }}>
           {[['linkuri', 'Linkuri spații'], ['cereri', `Cereri primite${nouNr ? ` (${nouNr})` : ''}`]].map(([k, l]) => (
@@ -164,14 +207,14 @@ export default function PortalChiriasi() {
                               <td style={{ fontSize: 12, color: 'var(--slate)' }}>{p ? (p.valabilPana || 'cât timp există contractul') : '—'}</td>
                               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                                 {!p ? (
-                                  poate && <button className="btn btn-primary btn-sm" disabled={busy === s.id} onClick={() => creeaza(s)}><i className="ti ti-link" /> Creează link</button>
+                                  poate && <button className="btn btn-primary btn-sm" disabled={busy === s.id} onClick={() => deschideCreare(s)}><i className="ti ti-link" /> Creează link</button>
                                 ) : (
                                   <>
                                     <button className="btn btn-primary btn-sm" onClick={() => copiaza(p)}><i className={`ti ${copiat === p.id ? 'ti-check' : 'ti-copy'}`} /> {copiat === p.id ? 'Copiat' : 'Copiază'}</button>{' '}
                                     <a className="btn btn-success btn-sm" target="_blank" rel="noreferrer"
-                                      href={`https://wa.me/?text=${encodeURIComponent('Bună ziua! Aici puteți trimite indexurile, documente sau o sesizare: ' + link(p))}`}><i className="ti ti-brand-whatsapp" /></a>{' '}
+                                      href={`https://wa.me/?text=${encodeURIComponent(mesajPortal(p, link(p)))}`}><i className="ti ti-brand-whatsapp" /></a>{' '}
                                     <a className="btn btn-ghost btn-sm"
-                                      href={`mailto:?subject=${encodeURIComponent('Portal chiriaș')}&body=${encodeURIComponent('Bună ziua!\n\nAici puteți trimite indexurile, documente sau o sesizare:\n' + link(p))}`}><i className="ti ti-mail" /></a>{' '}
+                                      href={`mailto:?subject=${encodeURIComponent('Portal chiriaș')}&body=${encodeURIComponent(mesajPortal(p, link(p)))}`}><i className="ti ti-mail" /></a>{' '}
                                     {poate && (
                                       <>
                                         <Link className="btn btn-ghost btn-sm" to={`/spatii/${s.id}/portal`} title="Setări portal"><i className="ti ti-settings" /></Link>{' '}
