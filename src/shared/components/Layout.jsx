@@ -189,7 +189,7 @@ function getPageTitle(path) {
   const map = {
     '/dashboard': 'Dashboard', '/clienti': 'Lista clienți',
     '/spatii': 'Imobile și spații', '/utilitati': 'Utilități',
-    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Fișa lunii', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
+    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
     '/nota-calcul': 'Notă de calcul',
     '/validare-indexuri': 'Validare indexuri',
     '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',

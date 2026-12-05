@@ -1,6 +1,6 @@
 # Cartonașul lunar de consumuri
 
-În **Fișa lunii** → „Cartonaș cu linkuri către facturi” → **Pregătește cartonașul**.
+În **Registru lunar** → „Cartonaș cu linkuri către facturi” → **Pregătește cartonașul**.
 Aplicația salvează fișa, creează linkuri publice către PDF-urile facturilor, desenează imaginea (logo, adresa locației, utilitate + sumă, total) și scrie mesajul cu linkuri.
 
 - **Trimite pe WhatsApp**: imaginea + mesajul (pe telefon se deschide partajarea; pe calculator se descarcă imaginea și se deschide WhatsApp cu mesajul scris).
@@ -11,11 +11,11 @@ Aplicația salvează fișa, creează linkuri publice către PDF-urile facturilor
 
 Fișiere noi: `src/modules/administrare/services/cartonas.js`, `netlify/functions/factura-link.mjs`, `netlify/functions/factura-publica.mjs`, `public/cartonas/ico-*.png` (iconițe pentru e-mail). Colecția `linkuri_factura` e accesibilă doar funcțiilor (regulile o blochează implicit).
 
-## Calcul în Fișa lunii și setări cartonaș
+## Calcul în Registrul lunar și setări cartonaș
 
 - Fiecare rând arată „Din factură”: index vechi → nou, consum, preț unitar cu TVA, total factură.
 - **Suma e editabilă** pe orice rând. Dacă diferă de factură apare „modificat”, iar „Revino la factură” o readuce.
 - **Consum propriu** (energie, gaz): indexurile subcontorului. Indexul vechi se preia din ultima fișă marcată „Am trimis” a spațiului (oricâte luni în urmă; se poate corecta), iar suma = consum propriu × preț unitar. La gaz: mc × PCS × preț (lei/kWh). Fără preț în factură, suma se introduce manual.
 - **Sumele fixe** (Internet, Telefonie, apă) au doar câmpul de sumă.
 - **Administrare → Cartonaș consumuri**: pe fiecare tip de utilitate se bifează ce apare sub utilitate (consum și preț, indexuri, furnizor, perioadă). Există setări implicite și excepții pe spațiu (în Firestore: `config/cartonas`, citibil de personal, scris doar de administrator). Totalul și linkul facturii apar mereu.
-- PDF-ul Fișei lunii afișează consumul propriu când există.
+- PDF-ul Registrului lunar afișează consumul propriu când există.

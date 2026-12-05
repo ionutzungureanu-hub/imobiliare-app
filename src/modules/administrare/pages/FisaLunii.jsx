@@ -6,7 +6,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { auth, storage } from '../../../shared/firebase/config'
-import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas } from '../../../shared/firebase/firestore'
+import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas, getClienti, getFiseLuna } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail } from '../services/cartonas'
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas } from '../services/fisaCalcul'
@@ -58,16 +58,27 @@ export default function FisaLunii() {
   const [ocupat, setOcupat] = useState('')
   const [altele, setAltele] = useState(false)
   const [setari, setSetari] = useState(false)
+  const [clienti, setClienti] = useState([])
+  const [fiseLuna, setFiseLuna] = useState([])   // situația lunii pe imobil
 
   // imobil implicit când e unul singur
   useEffect(() => { if (!imobilId && imobile.length === 1) setImobilId(imobile[0].id) }, [imobile.length])
   const spatiiImobil = useMemo(() => spatii.filter((s) => s.imobilId === imobilId), [spatii, imobilId])
   useEffect(() => { if (spatiuId && !spatiiImobil.some((s) => s.id === spatiuId)) setSpatiuId(spatiiImobil.length === 1 ? spatiiImobil[0].id : '') }, [spatiiImobil])
   useEffect(() => { try { localStorage.setItem('fisa_sel', JSON.stringify({ imobilId, spatiuId })) } catch { /* ignorat */ } }, [imobilId, spatiuId])
+  useEffect(() => { getClienti().then(setClienti).catch(() => {}) }, [])
   useEffect(() => { getConfigCartonas().then((c) => setCfgCarton(c)).catch(() => {}) }, [])
   useEffect(() => { getConfigFisa().then((c) => c && setCfg((x) => ({ ...x, ...c }))).catch(() => {}) }, [])
 
   const spatiu = spatii.find((s) => s.id === spatiuId)
+  // Tip client: din datele clienților activi ai spațiului (PF dacă nu e altfel); se poate schimba manual pe fișă
+  const tipAutoSpatiu = (sp) => {
+    const act = (sp?.clienti || []).filter((c) => c.activ !== false).map((c) => clienti.find((x) => x.id === c.clientId)?.tip).filter(Boolean)
+    return act.length > 0 && act.every((t) => t === 'PJ') ? 'PJ' : 'PF'
+  }
+  const tipAuto = tipAutoSpatiu(spatiu)
+  const tipClient = fisa?.tipClient || tipAuto
+  const pj = tipClient === 'PJ'
   const poateScrie = !!imobilId && canWrite(imobilId)
   const trimisa = fisa?.stare === 'trimisa'
   const editabil = poateScrie && !trimisa
@@ -120,12 +131,22 @@ export default function FisaLunii() {
     return () => { anulat = true }
   }, [imobilId, spatiuId, luna])
 
+  useEffect(() => {
+    if (!imobilId) { setFiseLuna([]); return }
+    getFiseLuna(imobilId, luna).then(setFiseLuna).catch(() => setFiseLuna([]))
+  }, [imobilId, luna, fisa?.stare, fisa?.total])
+
   const randuri = fisa?.randuri || []
   const total = randuri.reduce((s, r) => s + nrDin(r.suma), 0)
   const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null); setCarton(null) }
   const setRand = (id, patch) => modifica({ randuri: randuri.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
   const stergeRand = (id) => modifica({ randuri: randuri.filter((r) => r.id !== id) })
   const adaugaManual = (denumire) => modifica({ randuri: [...randuri, { id: `m_${Date.now()}`, tip: 'manual', denumire, furnizor: '', suma: '' }] })
+  const adaugaAsociatie = () => modifica({ randuri: [...randuri, { id: 'asociatie', tip: 'asociatie', denumire: 'Cheltuieli asociație', furnizor: '', suma: '', nota: '' }] })
+  const schimbaTip = (t) => {
+    if (t === 'PJ' && randuri.some((r) => r.tip === 'asociatie') && !confirm('Firmele nu au cheltuieli de asociație: rândul va fi scos. Continui?')) return
+    modifica({ tipClient: t, randuri: t === 'PJ' ? randuri.filter((r) => r.tip !== 'asociatie') : randuri })
+  }
   const adaugaFactura = (f) => modifica({ randuri: [...randuri, dinFactura(f)] })
   const dejaInFisa = (f) => randuri.some((r) => r.facturaId === f.id)
 
@@ -144,7 +165,7 @@ export default function FisaLunii() {
   }
 
   const salveaza = async (extra = {}) => {
-    const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, stare: fisa.stare || 'draft', ...extra }
+    const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, tipClient, stare: fisa.stare || 'draft', ...extra }
     if (fisa.trimisaLa && !('trimisaLa' in extra)) date.trimisaLa = fisa.trimisaLa
     await saveFisa(date)
     setFisa((f) => ({ ...f, ...extra, nou: false })); setMurdar(false)
@@ -258,13 +279,20 @@ export default function FisaLunii() {
 
   return (
     <>
-      <Topbar title="Fișa lunii (utilități)" subtitle="Strângi facturile, calculezi totalul și trimiți pe WhatsApp" />
+      <Topbar title="Registru lunar" subtitle="Facturi, indexuri și cheltuieli de asociație: calculezi totalul pe spațiu și lună" />
       <div className="content" style={{ maxWidth: 760 }}>
         <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
           <div style={{ gridColumn: 'span 2' }}><label style={eticheta}>Locație</label>
             <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} /></div>
           <div><label style={eticheta}>Luna (în care au sosit facturile)</label>
             <input type="month" value={luna} onChange={(e) => setLuna(e.target.value || lunaCurenta())} style={{ width: '100%' }} /></div>
+          {spatiuId && fisa && (
+            <div><label style={eticheta}>Client{fisa.tipClient && fisa.tipClient !== tipAuto ? ' (ales manual)' : ''}</label>
+              <select value={tipClient} disabled={!editabil} onChange={(e) => schimbaTip(e.target.value)} style={{ width: '100%' }}>
+                <option value="PF">Persoană fizică</option>
+                <option value="PJ">Firmă</option>
+              </select></div>
+          )}
         </div>
 
         {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege locația.</p></div>}
@@ -275,7 +303,7 @@ export default function FisaLunii() {
             {!poateScrie && <div style={{ ...card, background: '#fff8e6' }}>Ai doar drept de vizualizare pe acest imobil. Fișa poate fi completată de cine are nivel de operare.</div>}
             {trimisa && (
               <div style={{ ...card, background: '#e8f5e9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span>✓ Trimisă pe {zi(fisa.trimisaLa)} {fisa.trimisaLa ? new Date(fisa.trimisaLa).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                <span>✓ {pj ? 'Finalizată' : 'Trimisă'} pe {zi(fisa.trimisaLa)} {fisa.trimisaLa ? new Date(fisa.trimisaLa).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                 {poateScrie && <button className="btn btn-ghost btn-sm" onClick={redeschide}>Redeschide</button>}
               </div>
             )}
@@ -314,6 +342,10 @@ export default function FisaLunii() {
                       <div style={{ fontSize: 12, color: '#777', marginTop: 2 }}>
                         {[r.furnizor, r.perioada, r.consum != null && r.consum !== '' ? `${r.consum} ${r.unitate || ''}` : ''].filter(Boolean).join(' · ')}
                       </div>
+                      {r.tip === 'asociatie' && (
+                        <input value={r.nota || ''} disabled={!editabil} onChange={(e) => setRand(r.id, { nota: e.target.value })}
+                          placeholder="Notă (doar pentru evidență), ex. apă caldă, rece, gunoi" style={{ width: '100%', fontSize: 12, marginTop: 4 }} />
+                      )}
                       <div style={{ fontSize: 12, marginTop: 4 }}>
                         {r.tip === 'factura' && (fara ? <span style={{ color: '#a15c00' }}>⚠ fără PDF salvat (importată înainte de salvarea PDF-urilor)</span> : <span style={{ color: '#2e7d32' }}>✓ PDF din e-mail</span>)}
                         {f && f.validare?.stare !== 'OK' && <span style={{ color: '#a15c00', marginLeft: 8 }}>⚠ de verificat</span>}
@@ -357,6 +389,7 @@ export default function FisaLunii() {
 
             {editabil && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {!pj && !randuri.some((r) => r.tip === 'asociatie') && <button className="btn btn-ghost btn-sm" onClick={adaugaAsociatie}>+ Cheltuieli asociație</button>}
                 <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Internet')}>+ Internet</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Apă (administrator bloc)')}>+ Apă</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Altele')}>+ Alt cost</button>
@@ -388,7 +421,17 @@ export default function FisaLunii() {
               </div>
             </div>
 
-            {poateScrie && (
+            {poateScrie && pj && (
+              <div style={card}>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>Firmă: doar calcul</div>
+                <div style={{ fontSize: 12, color: '#777', marginBottom: 10 }}>Nu se trimite cartonaș sau PDF. Calculul rămâne în registru, pentru emiterea facturii.</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-ghost" disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
+                  {!trimisa && <button className="btn btn-primary" style={{ background: '#2e7d32' }} disabled={!!ocupat || !randuri.length} onClick={amTrimis}>✓ Marchează finalizată</button>}
+                </div>
+              </div>
+            )}
+            {poateScrie && !pj && (
               <div style={card}>
                 <div style={{ fontWeight: 600, marginBottom: 8 }}>Trimite chiriașilor</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -436,6 +479,31 @@ export default function FisaLunii() {
               </div>
             )}
           </>
+        )}
+
+        {imobilId && fiseLuna.length > 0 && (
+          <div style={{ ...card, marginTop: 8 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Situația lunii {numeLuna(luna)}{imobil ? ` · ${imobil.nume || imobil.denumire || ''}` : ''}</div>
+            <table style={{ width: '100%', fontSize: 13 }}>
+              <thead><tr><th style={{ textAlign: 'left' }}>Spațiu</th><th style={{ textAlign: 'left' }}>Client</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'left', paddingLeft: 12 }}>Stare</th></tr></thead>
+              <tbody>
+                {spatiiImobil.map((sp) => {
+                  const fl = fiseLuna.find((x) => x.spatiuId === sp.id)
+                  const t = fl?.tipClient || tipAutoSpatiu(sp)
+                  return (
+                    <tr key={sp.id} style={{ cursor: 'pointer' }} onClick={() => setSpatiuId(sp.id)}>
+                      <td>{sp.denumire}</td>
+                      <td>{t === 'PJ' ? 'Firmă' : 'Persoană fizică'}</td>
+                      <td style={{ textAlign: 'right' }}>{fl ? `${lei(fl.total)} lei` : '—'}</td>
+                      <td style={{ paddingLeft: 12, color: fl?.stare === 'trimisa' ? '#2e7d32' : '#a15c00' }}>
+                        {!fl ? 'Necompletat' : fl.stare === 'trimisa' ? (t === 'PJ' ? 'Finalizată' : 'Trimisă') : 'În lucru'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {isAdmin && (

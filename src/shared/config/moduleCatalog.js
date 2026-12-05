@@ -10,7 +10,7 @@ export const MODULE = [
 
   { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Lista clienți', scurt: 'Clienți', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri', '/nota-administratie'], icon: 'ti-bolt', label: 'Indexuri consum', scurt: 'Citire', section: 'Clienți', badge: 'indexuri', def: { d: true, m: true, h: true } },
-  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii', scurt: 'Fișa lunii', section: 'Clienți', def: { d: true, m: true, h: true } },
+  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Registru lunar', scurt: 'Registru', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Clienți', def: { d: true, m: false, h: true } },
   { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Clienți', def: { d: true, m: false, h: false } },
   { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Clienți', badge: 'cereri', def: { d: true, m: true, h: true } },
