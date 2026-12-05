@@ -260,6 +260,7 @@ export const getFisa = async (imobilId, spatiuId, luna) => {
   return r[0] || null
 }
 // Toate fișele unui spațiu (pentru indexul vechi de la ultima fișă trimisă)
+export const getFiseLuna = async (imobilId, luna) => scoped('fise_luna', [where('luna', '==', luna)], imobilId)
 export const getFiseSpatiu = async (imobilId, spatiuId) => scoped('fise_luna', [where('spatiuId', '==', spatiuId)], imobilId)
 export const saveFisa = async (data) =>
   setDoc(doc(db, 'fise_luna', idFisa(data.spatiuId, data.luna)), stripUndefined({ ...data, modificatLa: serverTimestamp() }))
