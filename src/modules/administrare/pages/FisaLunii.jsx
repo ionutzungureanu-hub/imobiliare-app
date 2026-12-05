@@ -7,6 +7,7 @@ import { useImobile } from '../../../shared/hooks/useImobile'
 import { auth, storage } from '../../../shared/firebase/config'
 import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { dateCartonas, deseneazaPng, mesajCuLinkuri, htmlEmail } from '../services/cartonas'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
@@ -25,7 +26,7 @@ const perioadaText = (f) => (f.perioadaDe && f.perioadaPana ? `${zi(f.perioadaDe
 const idCurat = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, '')
 
 const dinFactura = (f) => ({
-  id: `f_${f.id}`.slice(0, 60), tip: 'factura', facturaId: f.id,
+  id: `f_${f.id}`.slice(0, 60), tip: 'factura', facturaId: f.id, tipServiciu: f.tipServiciu || '',
   denumire: (ETICHETE[f.tipServiciu] || 'Utilitate') + (esteCorectie(f) ? ` (${f.tipFactura})` : ''),
   furnizor: f.furnizor || '', perioada: perioadaText(f), consum: f.consum ?? null, unitate: f.unitateConsum || '',
   suma: Number(f.totalCuTva) || 0,
@@ -46,6 +47,7 @@ export default function FisaLunii() {
   const [incarc, setIncarc] = useState(false)
   const [murdar, setMurdar] = useState(false)
   const [pdf, setPdf] = useState(null)         // { file, url, avertismente }
+  const [carton, setCarton] = useState(null)   // { file, url, mesaj, html, fara }
   const [ocupat, setOcupat] = useState('')
   const [altele, setAltele] = useState(false)
   const [setari, setSetari] = useState(false)
@@ -72,7 +74,7 @@ export default function FisaLunii() {
     if (!imobilId || !spatiuId) { setFisa(null); return }
     let anulat = false
     ;(async () => {
-      setIncarc(true); setPdf(null); setMurdar(false)
+      setIncarc(true); setPdf(null); setCarton(null); setMurdar(false)
       try {
         const [fact, existenta] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna)])
         if (anulat) return
@@ -103,7 +105,7 @@ export default function FisaLunii() {
 
   const randuri = fisa?.randuri || []
   const total = randuri.reduce((s, r) => s + nrDin(r.suma), 0)
-  const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null) }
+  const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null); setCarton(null) }
   const setRand = (id, patch) => modifica({ randuri: randuri.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
   const stergeRand = (id) => modifica({ randuri: randuri.filter((r) => r.id !== id) })
   const adaugaManual = (denumire) => modifica({ randuri: [...randuri, { id: `m_${Date.now()}`, tip: 'manual', denumire, furnizor: '', suma: '' }] })
@@ -171,6 +173,50 @@ export default function FisaLunii() {
   }
   const copiaza = async () => { try { await navigator.clipboard.writeText(mesaj); toast('Mesaj copiat.') } catch { toast('Nu am putut copia mesajul.', 'error') } }
   const descarca = () => { if (!pdf) return; const a = document.createElement('a'); a.href = pdf.url; a.download = numeFisier; a.click() }
+
+
+  // cartonașul: imagine PNG pentru WhatsApp + mesaj cu linkuri + e-mail HTML (linkurile se deschid fără cont)
+  const imobil = imobile.find((i) => i.id === imobilId)
+  const pregatesteCarton = async () => {
+    if (!randuri.length) return toast('Adaugă cel puțin un rând.', 'error')
+    setOcupat('carton')
+    try {
+      await salveaza()
+      const idToken = await auth.currentUser.getIdToken()
+      const r = await fetch('/.netlify/functions/factura-link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken, fisaId: idFisa(spatiuId, luna) }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || `Eroare ${r.status}`)
+      const date = dateCartonas({ adresa: imobil?.adresa || imobil?.nume || '', spatiu: spatiu?.denumire || '', luna: numeLuna(luna), randuri, total, linkuri: d.linkuri || {}, facturi })
+      const blob = await deseneazaPng(date, '/logo-rentis.png')
+      setCarton({
+        file: new File([blob], `Cartonas-${idCurat((spatiu?.denumire || 'spatiu').replace(/\s+/g, '-'))}-${luna}.png`, { type: 'image/png' }),
+        url: URL.createObjectURL(blob), date,
+        mesaj: mesajCuLinkuri(date, 'Bună ziua!') + (fisa?.termen ? `\nDe plătit până la ${zi(fisa.termen)}.` : ''),
+        html: htmlEmail(date, window.location.origin), fara: d.fara || [],
+      })
+    } catch (e) { toast(e.message || 'Nu am putut pregăti cartonașul.', 'error') }
+    setOcupat('')
+  }
+  const trimiteCarton = async () => {
+    if (!carton) return
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [carton.file] })) await navigator.share({ files: [carton.file], text: carton.mesaj })
+      else {
+        const a = document.createElement('a'); a.href = carton.url; a.download = carton.file.name; a.click()
+        window.open(`https://wa.me/?text=${encodeURIComponent(carton.mesaj)}`, '_blank', 'noopener')
+        toast('Imaginea s-a descărcat: atașeaz-o în WhatsApp, mesajul cu linkuri e deja scris.')
+      }
+    } catch (e) { if (e?.name !== 'AbortError') toast('Nu s-a putut deschide partajarea. Folosește „Descarcă imaginea” și „Copiază mesajul”.', 'error') }
+  }
+  const copiazaCarton = async () => { try { await navigator.clipboard.writeText(carton.mesaj); toast('Mesaj copiat.') } catch { toast('Nu am putut copia mesajul.', 'error') } }
+  const descarcaCarton = () => { const a = document.createElement('a'); a.href = carton.url; a.download = carton.file.name; a.click() }
+  const copiazaEmail = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([carton.html], { type: 'text/html' }), 'text/plain': new Blob([carton.mesaj], { type: 'text/plain' }) })])
+      toast('E-mail copiat: lipește-l în mesajul nou din Gmail.')
+    } catch { toast('Nu am putut copia. Folosește „Descarcă HTML”.', 'error') }
+  }
+  const descarcaHtml = () => { const u = URL.createObjectURL(new Blob([carton.html], { type: 'text/html' })); const a = document.createElement('a'); a.href = u; a.download = carton.file.name.replace(/\.png$/, '.html'); a.click() }
 
   const amTrimis = async () => {
     setOcupat('trimis')
@@ -309,6 +355,28 @@ export default function FisaLunii() {
                     {!trimisa && <button className="btn btn-primary" style={{ marginTop: 12, background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
                   </div>
                 )}
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #eee' }}>
+                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Cartonaș cu linkuri către facturi</div>
+                  <div style={{ fontSize: 12, color: '#777', marginBottom: 8 }}>Imagine pentru WhatsApp + mesaj cu linkuri care se deschid fără cont + e-mail.</div>
+                  <button className="btn btn-primary" disabled={!!ocupat || !randuri.length} onClick={pregatesteCarton}>
+                    {ocupat === 'carton' ? 'Se pregătește…' : carton ? 'Pregătește din nou cartonașul' : 'Pregătește cartonașul'}
+                  </button>
+                  {carton && (
+                    <div style={{ marginTop: 12 }}>
+                      {carton.fara.length > 0 && <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 8 }}>⚠ Fără link (nu au PDF salvat): {carton.fara.join(', ')}</div>}
+                      <img src={carton.url} alt="Cartonaș" style={{ width: '100%', maxWidth: 360, border: '1px solid #e5e5e0', borderRadius: 8, display: 'block', marginBottom: 10 }} />
+                      <div style={{ fontSize: 13, background: '#f8f9fb', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', marginBottom: 10, wordBreak: 'break-all' }}>{carton.mesaj}</div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn btn-primary" onClick={trimiteCarton}><i className="ti ti-brand-whatsapp" /> Trimite pe WhatsApp</button>
+                        <button className="btn btn-ghost" onClick={copiazaCarton}>Copiază mesajul</button>
+                        <button className="btn btn-ghost" onClick={descarcaCarton}>Descarcă imaginea</button>
+                        <button className="btn btn-ghost" onClick={copiazaEmail}>Copiază e-mail</button>
+                        <button className="btn btn-ghost" onClick={descarcaHtml}>Descarcă HTML</button>
+                      </div>
+                      {!trimisa && <button className="btn btn-primary" style={{ marginTop: 12, background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </>
