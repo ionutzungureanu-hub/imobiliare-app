@@ -27,14 +27,14 @@ export function AuthProvider({ children }) {
 
   const incarca = useCallback(async (u) => {
     if (!u) { setProfile(null); setAcces(null); setEntIds([]); setScope({ admin: false, ids: [], ent: [] }); return }
-    let prof = null, acc = null
-    try { prof = await getUserProfile(u.uid) } catch (e) { console.warn('profil', e) }
-    try { acc  = await getAccesUser(u.uid) }  catch (e) { console.warn('acces', e) }
+    // Cele trei citiri pornesc deodată (entitățile se ignoră pentru administrator)
+    const [rProf, rAcc, rEnt] = await Promise.allSettled([getUserProfile(u.uid), getAccesUser(u.uid), getEntitatiAccesUser(u.uid)])
+    const prof = rProf.status === 'fulfilled' ? rProf.value : (console.warn('profil', rProf.reason), null)
+    const acc  = rAcc.status === 'fulfilled' ? rAcc.value : (console.warn('acces', rAcc.reason), null)
     const activ  = !prof || prof.activ !== false
     const admin  = !!prof && prof.rol === 'admin' && activ
     const ids    = activ && acc ? Object.keys(acc.imobile || {}).filter(k => (acc.imobile[k] || 0) >= 1) : []
-    let ent = []
-    if (activ && !admin) { try { ent = await getEntitatiAccesUser(u.uid) } catch (e) { console.warn('entități', e) } }
+    const ent = activ && !admin && rEnt.status === 'fulfilled' ? (rEnt.value || []) : []
     setScope({ admin, ids, ent })      // înainte de orice încărcare de date
     setEntIds(ent)
     setApelativ(prof?.apelativ || '')

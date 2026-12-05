@@ -7,7 +7,7 @@ import Layout from './shared/components/Layout'
 
 // ── Shared (rute publice / pre-autentificare) ──────────────────
 import Login from './shared/pages/Login'
-import Portal from './shared/pages/Portal'
+const Portal = lazy(() => import('./shared/pages/Portal'))
 import FaraAcces from './shared/pages/FaraAcces'
 
 // ── Modul Administrare (lazy-loaded) ───────────────────────────

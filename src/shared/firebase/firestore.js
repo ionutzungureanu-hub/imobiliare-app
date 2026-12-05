@@ -1,7 +1,7 @@
 import {
   collection, doc, getDocs, getDoc,
   addDoc, updateDoc, deleteDoc, deleteField, setDoc,
-  query, where, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove, writeBatch, Timestamp
+  query, where, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove, writeBatch, Timestamp, getCount
 } from 'firebase/firestore/lite'
 import { db, auth } from './config'
 
@@ -32,6 +32,17 @@ const scoped = async (coll, constraints = [], imobilId = null) => {
     snap.docs.forEach(d => out.set(d.id, { ...d.data(), id: d.id }))
   }))
   return [...out.values()]
+}
+
+// Numără documentele fără a le descărca (aceleași reguli de acces ca scoped)
+const numaraScoped = async (coll, constraints = []) => {
+  const cnt = async (extra = []) => {
+    const q = query(collection(db, coll), ...extra, ...constraints)
+    return (await getCount(q)).data().count
+  }
+  if (_scope.admin) return cnt()
+  const r = await Promise.all(_scope.ids.map(id => cnt([where('imobilId', '==', id)])))
+  return r.reduce((a, b) => a + b, 0)
 }
 
 // ── Rezolvare imobilId pentru documente noi ────────────────────
@@ -707,6 +718,8 @@ export const updateCererePortal = async (id, data) => updateDoc(doc(db, 'cereri_
 export const deleteCererePortal = async (id) => deleteDoc(doc(db, 'cereri_portal', id))
 
 // ── INDEXURI PRIMITE ───────────────────────────────────────────
+export const numarIndexuriPrimite = (status) => numaraScoped('indexuri_primite', [where('status', '==', status)])
+export const numarCereriPortal = (status) => numaraScoped('cereri_portal', [where('status', '==', status)])
 export const getIndexuriPrimite = async (status = null) => {
   return (await scoped('indexuri_primite', status ? [where('status', '==', status)] : []))
     .sort((a, b) => (b.dataTrimis?.seconds || 0) - (a.dataTrimis?.seconds || 0))
