@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { ref as stRef, uploadBytes } from 'firebase/storage'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
@@ -10,7 +10,7 @@ import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConf
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail } from '../services/cartonas'
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas, cantitatePret } from '../services/fisaCalcul'
-import { tipRand } from '../services/cartonas'
+import { tipRand, CULORI } from '../services/cartonas'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
@@ -128,7 +128,6 @@ export default function FisaLunii() {
   const [setari, setSetari] = useState(false)
   const [clienti, setClienti] = useState([])
   const [contoareSp, setContoareSp] = useState([])
-  const [dateFact, setDateFact] = useState({})   // valori rescrise manual în „Date pentru facturare” (nu se salvează)
   const [contracte, setContracte] = useState([])
   const [entitati, setEntitati] = useState([])
   const [citiriSp, setCitiriSp] = useState([])
@@ -167,7 +166,7 @@ export default function FisaLunii() {
     if (!imobilId || !spatiuId) { setFisa(null); return }
     let anulat = false
     ;(async () => {
-      setIncarc(true); setPdf(null); setCarton(null); setMurdar(false); setDateFact({})
+      setIncarc(true); setPdf(null); setCarton(null); setMurdar(false)
       try {
         const [fact, existenta, fiseSp, ct, ci, reg] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna), getFiseSpatiu(imobilId, spatiuId).catch(() => []), getContoareSpatiu(spatiuId).catch(() => []), getCitiriSpatiu2(spatiuId).catch(() => []), Promise.all([getRegistru('comercial'), getRegistru('rezidential')]).then((l) => l.flat()).catch(() => [])])
         if (anulat) return
@@ -396,28 +395,40 @@ export default function FisaLunii() {
     try { await saveConfigFisa({ sablon: cfg.sablon || SABLON_IMPLICIT, termenZile: Number(cfg.termenZile) || 10 }); toast('Setări salvate.') } catch (e) { toast(mesajEroare(e, 'Salvare setări'), 'error') }
   }
 
-  // ── Date pentru facturare (firme): ce transcrii în programul de facturare ──
-  const zecimale = (v, z) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : String(Math.round(Number(v) * 10 ** z) / 10 ** z).replace('.', ','))
-  const linii = []
-  for (const r of randuri) {
-    if (r.tip === 'asociatie') continue
-    if (r.tip === 'chirie') linii.push({ id: r.id, titlu: r.denumire, campuri: [['total', 'Total', zecimale(nrDin(r.suma), 2), 'lei']] })
-    else if (r.tip === 'citire') {
-      const gazKwh = r.tipServiciu === 'gaz' && r.unitPret !== 'lei/mc'
-      linii.push({
-        id: r.id, titlu: `Refacturare utilități (${String(r.denumire).toLowerCase()})`,
-        campuri: [
-          ['index', 'Index contor (nou)', zecimale(r.idxN, 3), ''],
-          ['consum', 'Consum', zecimale(gazKwh ? r.consumKwh : r.consum, 3), gazKwh ? 'kWh' : (r.unitate || '')],
-          ['pret', 'Preț unitar', zecimale(r.pret, 4), gazKwh ? 'lei/kWh' : (r.unitPret || 'lei/kWh')],
-          ['total', 'Total', zecimale(nrDin(r.suma), 2), 'lei'],
-        ],
-      })
-    } else linii.push({ id: r.id, titlu: `Refacturare utilități (${String(r.denumire).toLowerCase()})`, campuri: [['total', 'Total', zecimale(nrDin(r.suma), 2), 'lei']] })
-  }
-  const valFact = (id, camp, def) => dateFact[`${id}|${camp}`] ?? def
-  const textLinie = (l) => `${l.titlu}${l.campuri.map(([c, et, def, u]) => ` | ${et}: ${valFact(l.id, c, def)}${u ? ' ' + u : ''}`).join('')}`
-  const copiazaText = async (t, mesaj = 'Copiat.') => { try { await navigator.clipboard.writeText(t); toast(mesaj) } catch { toast('Nu am putut copia.', 'error') } }
+  // ── Refacturare utilități (firme): doar de vizualizat, sub chirie; nu se trimite ──
+  const zec = (v, z, min = 0) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v).toLocaleString('ro-RO', { minimumFractionDigits: min, maximumFractionDigits: z }))
+  const refacturari = randuri.filter((r) => r.tip !== 'asociatie' && r.tip !== 'chirie').map((r) => {
+    const titlu = `Refacturare utilități (${String(r.denumire).toLowerCase()})`
+    const total = `${zec(nrDin(r.suma), 2, 2)} lei`
+    if (r.tip !== 'citire') return { id: r.id, titlu, detalii: [], total }
+    const gazKwh = r.tipServiciu === 'gaz' && r.unitPret !== 'lei/mc'
+    const um = gazKwh ? 'kWh' : (r.unitate || 'kWh')
+    return {
+      id: r.id, titlu, total,
+      detalii: [
+        r.idxN != null && r.idxN !== '' ? `Indice contor: ${zec(r.idxN, 3)}` : '',
+        r.consum != null ? `${zec(gazKwh ? r.consumKwh : r.consum, 3)} ${um}` : '',
+        r.pret != null ? `Preț per ${um}: ${zec(r.pret, 4, 2)} lei` : '',
+      ].filter(Boolean),
+    }
+  })
+  const blocFirma = pj && refacturari.length > 0 ? (
+    <div style={{ background: '#fff', border: `1px solid ${CULORI.border}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
+      <div style={{ background: CULORI.navy, color: '#fff', padding: '12px 16px', borderBottom: `3px solid ${CULORI.gold}` }}>
+        <div style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: CULORI.goldLight }}>Pentru facturare · nu se trimite</div>
+        <div style={{ fontWeight: 600, fontSize: 15, marginTop: 2 }}>{chiriasNume || spatiu?.denumire} · {numeLuna(luna)}</div>
+      </div>
+      {refacturari.map((l, i) => (
+        <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderTop: i ? `1px solid ${CULORI.border}` : 'none' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 600, color: CULORI.text }}>{l.titlu}</div>
+            {l.detalii.map((d, j) => <div key={j} style={{ fontSize: 13, color: CULORI.slate, marginTop: 2 }}>{d}</div>)}
+          </div>
+          <div style={{ fontWeight: 700, color: CULORI.navy, whiteSpace: 'nowrap' }}>{l.total}</div>
+        </div>
+      ))}
+    </div>
+  ) : null
 
   const card = { background: '#fff', border: '1px solid #e5e5e0', borderRadius: 10, padding: 14, marginBottom: 12 }
   const eticheta = { fontSize: 12, color: '#777', display: 'block', marginBottom: 3 }
@@ -484,7 +495,8 @@ export default function FisaLunii() {
               }
               const revino = () => setRand(r.id, { cpVechi: null, cpNou: null, suma: sumaF ?? r.suma })
               return (
-                <div key={r.id} style={card}>
+                <Fragment key={r.id}>
+                <div style={card}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {r.tip === 'manual'
@@ -579,8 +591,11 @@ export default function FisaLunii() {
                     </details>
                   )}
                 </div>
+                {r.tip === 'chirie' && blocFirma}
+                </Fragment>
               )
             })}
+            {!randuri.some((r) => r.tip === 'chirie') && blocFirma}
             {randuri.length === 0 && <div style={{ ...card, color: '#777' }}>Nicio factură adăugată încă. Adaugă rânduri mai jos.</div>}
             {fisa.nou && lipsesc && <div style={{ fontSize: 13, color: '#a15c00', marginBottom: 10 }}>⏳ Nu a sosit încă factura de {!randuri.some((r) => r.denumire.startsWith('Energie')) ? 'energie' : ''}{!randuri.some((r) => r.denumire.startsWith('Energie')) && !randuri.some((r) => r.denumire.startsWith('Gaz')) ? ' și ' : ''}{!randuri.some((r) => r.denumire.startsWith('Gaz')) ? 'gaz' : ''} pentru această lună. Poți adăuga una veche mai jos sau trimite oricum.</div>}
 
@@ -622,30 +637,6 @@ export default function FisaLunii() {
               </div>
             </div>
 
-            {pj && linii.length > 0 && (
-              <div style={card}>
-                <div style={{ fontWeight: 600, marginBottom: 2 }}>Date pentru facturare</div>
-                <div style={{ fontSize: 12, color: '#777', marginBottom: 10 }}>Prețurile sunt cele finale, cu TVA, ca în calcul. Poți rescrie orice valoare, doar aici, pentru transcriere în programul de facturare.</div>
-                {linii.map((l) => (
-                  <div key={l.id} style={{ padding: '10px 0', borderTop: '1px solid #eee' }}>
-                    <div style={{ fontWeight: 600, marginBottom: 6 }}>{l.titlu}</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
-                      {l.campuri.map(([c, et, def, u]) => (
-                        <div key={c}>
-                          <label style={eticheta}>{et}{u ? ` (${u})` : ''}</label>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <input inputMode="decimal" value={valFact(l.id, c, def)} onChange={(e) => setDateFact((x) => ({ ...x, [`${l.id}|${c}`]: e.target.value }))} style={{ flex: 1, minWidth: 0 }} />
-                            <button className="btn btn-ghost btn-sm" title="Copiază" onClick={() => copiazaText(valFact(l.id, c, def))}><i className="ti ti-copy" /></button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => copiazaText(textLinie(l), 'Linie copiată.')}>Copiază linia</button>
-                  </div>
-                ))}
-                <button className="btn btn-primary btn-sm" style={{ marginTop: 6 }} onClick={() => copiazaText(linii.map(textLinie).join('\n'), 'Toate liniile au fost copiate.')}>Copiază toate liniile</button>
-              </div>
-            )}
             {poateScrie && pj && (
               <div style={card}>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>Firmă: doar calcul</div>
