@@ -24,6 +24,7 @@ export default function UtilitatiMobile() {
 
   // Form
   const [index,   setIndex]   = useState('')
+  const [consumIn, setConsumIn] = useState('')
   const [valoare, setValoare] = useState('')
   const [data,    setData]    = useState(TODAY)
   const [nota,    setNota]    = useState('')
@@ -58,8 +59,13 @@ export default function UtilitatiMobile() {
   const spatiiImobil = spatii.filter(s => s.imobilId === imobilId)
   const contor       = contoare.find(c => c.id === contorId)
   const ultimaCitire = citiri[0]
-  const consum = contor?.mod === 'index' && index && ultimaCitire?.index != null
-    ? Math.max(0, Number(index) - Number(ultimaCitire.index)) : null
+  // Apă cu consum comunicat de administrator (setare pe spațiu): se introduce consumul; indexul nou = ultimul index + consum
+  const modConsum = !!spatii.find(s => s.id === spatiuId)?.consumComunicat && contor?.mod === 'index' && /ap[ăa]/i.test(contor?.denumire || contor?.tip || '')
+  const indexNouCalc = modConsum && consumIn !== '' ? Number((Number(ultimaCitire?.index ?? 0) + Number(consumIn)).toFixed(3)) : null
+  const consum = modConsum
+    ? (consumIn !== '' ? Number(consumIn) : null)
+    : (contor?.mod === 'index' && index && ultimaCitire?.index != null
+      ? Math.max(0, Number(index) - Number(ultimaCitire.index)) : null)
 
   // OCR
   const handleOCR = async (file) => {
@@ -77,7 +83,8 @@ export default function UtilitatiMobile() {
 
   const handleSave = async () => {
     if (!contorId) { toast('Selectează un contor.', 'error'); return }
-    if (!index && contor?.mod === 'index') { toast('Introdu indexul.', 'error'); return }
+    if (modConsum && consumIn === '') { toast('Introdu consumul comunicat.', 'error'); return }
+    if (!modConsum && !index && contor?.mod === 'index') { toast('Introdu indexul.', 'error'); return }
     if (!valoare && contor?.mod !== 'index') { toast('Introdu suma.', 'error'); return }
     setSaving(true)
     try {
@@ -89,16 +96,17 @@ export default function UtilitatiMobile() {
         um:             contor?.um,
         mod:            contor?.mod || 'index',
         destinatie:     contor?.destinatie,
-        index:          contor?.mod === 'index' ? Number(index) : null,
+        index:          contor?.mod === 'index' ? (modConsum ? indexNouCalc : Number(index)) : null,
         indexPrecedent: ultimaCitire?.index ?? null,
         consum,
         pret:           0,
         valoare:        contor?.mod === 'index' ? null : Number(valoare),
         data:           data || TODAY,
-        nota:           nota || '',
+        nota:           nota || (modConsum ? 'Consum comunicat de administrator' : ''),
+        ...(modConsum ? { consumComunicat: true } : {}),
       })
       toast(`✓ Citire salvată — ${contor?.denumire || contor?.tip}`)
-      setIndex(''); setValoare(''); setNota(''); setOcrStatus('')
+      setIndex(''); setConsumIn(''); setValoare(''); setNota(''); setOcrStatus('')
       getCitiriContor(contorId).then(setCitiri)
     } catch (err) {
       toast('Eroare: ' + (err?.message || 'Verifică regulile Firestore'), 'error')
@@ -218,20 +226,20 @@ export default function UtilitatiMobile() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 12 }}>
-                  <label>Index nou ({contor.um})</label>
+                  <label>{modConsum ? `Consum comunicat de administrator (${contor.um})` : `Index nou (${contor.um})`}</label>
                   <input
                     type="number"
                     inputMode="decimal"
-                    value={index}
-                    onChange={e => setIndex(e.target.value)}
-                    placeholder={ultimaCitire ? `> ${ultimaCitire.index}` : 'Index inițial'}
+                    value={modConsum ? consumIn : index}
+                    onChange={e => modConsum ? setConsumIn(e.target.value) : setIndex(e.target.value)}
+                    placeholder={modConsum ? `Consum ${contor.um}` : ultimaCitire ? `> ${ultimaCitire.index}` : 'Index inițial'}
                     autoFocus
                     style={{ fontSize: 28, padding: '14px 16px', textAlign: 'center', fontWeight: 700, color: 'var(--blue)', border: '2px solid var(--blue)', borderRadius: 10 }}
                   />
                   {consum !== null && (
                     <div style={{ marginTop: 8, padding: '10px 14px', background: '#E7F0EA', borderRadius: 8, border: '1px solid #A9CDB8', textAlign: 'center' }}>
-                      <span style={{ fontSize: 12, color: '#24543C' }}>Consum calculat: </span>
-                      <strong style={{ color: '#24543C', fontSize: 18 }}>{consum} {contor.um}</strong>
+                      <span style={{ fontSize: 12, color: '#24543C' }}>{modConsum ? 'Consum comunicat: ' : 'Consum calculat: '}</span>
+                      <strong style={{ color: '#24543C', fontSize: 18 }}>{consum} {contor.um}</strong>{modConsum && indexNouCalc !== null && <span style={{ fontSize: 12, color: '#24543C' }}> → index {indexNouCalc}</span>}
                     </div>
                   )}
                 </div>

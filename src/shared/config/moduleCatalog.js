@@ -3,27 +3,26 @@
 // d = vizibil pe desktop · m = vizibil pe mobil · h = apare pe pagina Acasă (cartonașe)
 // badge = 'indexuri' | 'cereri' (număr afișat lângă link)
 // fix = nu poate fi ascuns · adminOnly = doar administratorul general · inMeniu:false = nu apare ca link în meniu
-export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Facturare', 'Rapoarte', 'Arhivă documente', 'Administrare']
+export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Rapoarte', 'Arhivă documente', 'Administrare']
 
 export const MODULE = [
   { key: 'dashboard',   to: '/dashboard',          paths: ['/dashboard'], icon: 'ti-layout-dashboard', label: 'Dashboard', scurt: 'Acasă', section: 'Acasă', fix: true, def: { d: true, m: true, h: true } },
 
-  { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Clienți', scurt: 'Clienți', section: 'Clienți', def: { d: true, m: true, h: true } },
+  { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Lista clienți', scurt: 'Clienți', section: 'Clienți', def: { d: true, m: true, h: true } },
+  { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri', '/nota-administratie'], icon: 'ti-bolt', label: 'Indexuri consum', scurt: 'Citire', section: 'Clienți', badge: 'indexuri', def: { d: true, m: true, h: true } },
+  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii', scurt: 'Fișa lunii', section: 'Clienți', def: { d: true, m: true, h: true } },
+  { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Clienți', def: { d: true, m: false, h: true } },
+  { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Clienți', def: { d: true, m: false, h: false } },
+  { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Clienți', badge: 'cereri', def: { d: true, m: true, h: true } },
+  { key: 'nota',        to: '/nota-administratie', paths: [], icon: 'ti-droplet', label: 'Notă apă bloc', section: 'Clienți', inMeniu: false, def: { d: true, m: true, h: true } },
+  { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Clienți', inMeniu: false, def: { d: true, m: true, h: true } },
+
   { key: 'spatii',      to: '/spatii',             paths: ['/spatii'], icon: 'ti-building', label: 'Imobile și spații', section: 'Imobile', def: { d: true, m: false, h: true } },
   { key: 'contracte',   to: '/contracte',          paths: ['/contracte'], icon: 'ti-file-text', label: 'Contracte', section: 'Imobile', def: { d: true, m: false, h: true } },
   { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Imobile', def: { d: true, m: false, h: false } },
 
-  { key: 'comunicare',  to: '/comunicare',         paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Clienți', def: { d: true, m: false, h: false } },
-  { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Clienți', badge: 'cereri', def: { d: true, m: true, h: true } },
-
-  { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri'], icon: 'ti-bolt', label: 'Citire indexuri', scurt: 'Citire', section: 'Facturare', badge: 'indexuri', def: { d: true, m: true, h: true } },
-  { key: 'nota',        to: '/nota-administratie', paths: ['/nota-administratie'], icon: 'ti-droplet', label: 'Notă apă bloc', section: 'Facturare', def: { d: true, m: true, h: true } },
-  { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Facturare', def: { d: true, m: false, h: true } },
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-plug-connected', label: 'Furnizori', section: 'Furnizori', def: { d: true, m: false, h: false } },
   { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Furnizori', def: { d: true, m: false, h: false } },
-  { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Fișa lunii', scurt: 'Fișa lunii', section: 'Facturare', def: { d: true, m: true, h: true } },
-  // Nota de calcul: pe desktop face parte din Facturi; pe mobil e pagină separată (bara de jos)
-  { key: 'nota_calcul', to: '/nota-calcul',        paths: ['/nota-calcul'], icon: 'ti-calculator', label: 'Notă de calcul', scurt: 'Notă', section: 'Facturare', inMeniu: false, def: { d: true, m: true, h: true } },
 
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
   { key: 'rapoarte',    to: '/rapoarte',           paths: ['/rapoarte'], icon: 'ti-chart-bar', label: 'Rapoarte', section: 'Rapoarte', def: { d: true, m: false, h: true } },

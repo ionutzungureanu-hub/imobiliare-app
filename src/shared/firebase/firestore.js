@@ -724,6 +724,9 @@ export const deleteIndexPrimit = async (id) =>
 // ── MOD SPAȚIU (nota / factura) ───────────────────────────────
 export const updateSpatiuMod = async (spatiuId, mod) =>
   updateDoc(doc(db, 'spatii', spatiuId), { modUtilitati: mod })
+// Apa: consumul vine comunicat de administratorul blocului (se introduce consumul, nu indexul)
+export const updateSpatiuConsumComunicat = async (spatiuId, activ) =>
+  updateDoc(doc(db, 'spatii', spatiuId), { consumComunicat: !!activ })
 
 // ── EXPORT DATE CONTOARE ───────────────────────────────────────
 export const getAllContoareCuCitiri = async () => {
