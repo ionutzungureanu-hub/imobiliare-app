@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { getConfigCartonas, saveConfigCartonas } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
@@ -82,12 +83,7 @@ export default function CartonasSetari() {
           <div style={{ fontWeight: 600, marginBottom: 4 }}>Excepție pentru un spațiu</div>
           <div style={{ fontSize: 12, color: '#777', marginBottom: 8 }}>De exemplu: la un spațiu arăți consumul și indexurile, la altul doar suma.</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10, marginBottom: 10 }}>
-            <select value={imobilId} onChange={(e) => { setImobilId(e.target.value); setSpatiuId('') }}>
-              <option value="">— imobil —</option>{imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
-            </select>
-            <select value={spatiuId} onChange={(e) => setSpatiuId(e.target.value)} disabled={!imobilId}>
-              <option value="">— spațiu —</option>{spatiiImobil.map((s) => <option key={s.id} value={s.id}>{s.denumire}{cfg.spatii?.[s.id] ? ' ●' : ''}</option>)}
-            </select>
+            <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} marcate={cfg.spatii} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} />
           </div>
           {spatiuId && (
             <>

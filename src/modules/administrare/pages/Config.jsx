@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { getConfig, saveConfig, getImobile, getSpatii, getPreturiImobil, savePreturiImobil, getContoareSpatiu, saveContor, deleteContor, getCitiriContor, migreazaContoare, repairDrafturiContracte, migreazaImobilId } from '../../../shared/firebase/firestore'
@@ -163,19 +164,9 @@ export default function Config() {
             <div className="card-body">
               {/* Selector imobil + spațiu */}
               <div className="form-grid" style={{ marginBottom: 20 }}>
-                <div className="form-group">
-                  <label>Imobil</label>
-                  <select value={selImobilC} onChange={e => { setSelImobilC(e.target.value); setSelSpatiuC('') }}>
-                    <option value="">— Alege imobil —</option>
-                    {allImobile.map(im => <option key={im.id} value={im.id}>{im.nume}</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Spațiu</label>
-                  <select value={selSpatiuC} onChange={e => setSelSpatiuC(e.target.value)} disabled={!selImobilC}>
-                    <option value="">— Alege spațiu —</option>
-                    {spatii.filter(s => s.imobilId === selImobilC).map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}
-                  </select>
+                <div className="form-group full">
+                  <label>Locație</label>
+                  <SelectorLocatie imobile={allImobile} spatii={spatii} spatiuId={selSpatiuC} onChange={(im, sp) => { setSelImobilC(im); setSelSpatiuC(sp) }} />
                 </div>
               </div>
 

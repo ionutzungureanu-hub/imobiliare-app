@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useImobile } from '../../../shared/hooks/useImobile'
-import { useLocatieAuto } from '../../../shared/hooks/useLocatieAuto'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { getSpatii, getContoareSpatiu, getCitiriContor, saveCitire } from '../../../shared/firebase/firestore'
 import { extractIndexFromImage, fileToBase64 } from '../services/ocrService'
 import { fmt } from '../../../shared/utils'
@@ -58,7 +58,6 @@ export default function UtilitatiMobile() {
   }, [contorId])
 
   const spatiiImobil = spatii.filter(s => s.imobilId === imobilId)
-  const loc = useLocatieAuto({ imobile, spatii, imobilId, setImobilId, spatiuId, setSpatiuId })
   const contor       = contoare.find(c => c.id === contorId)
   const ultimaCitire = citiri[0]
   // Apă cu consum comunicat de administrator (setare pe spațiu): se introduce consumul; indexul nou = ultimul index + consum
@@ -124,42 +123,10 @@ export default function UtilitatiMobile() {
         {/* ── Selector ierarhic ── */}
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-body">
-            <div className="form-group" style={{ marginBottom: 12, display: loc.ascundeImobil ? 'none' : undefined }}>
-              <label>Imobil</label>
-              <select value={imobilId} onChange={e => {
-                const newImobilId = e.target.value
-                setImobilId(newImobilId)
-                setContorId('')
-                const im = imobile.find(i => i.id === newImobilId)
-                if (im?.unitar) {
-                  const spUnitar = spatii.find(s => s.imobilId === newImobilId)
-                  setSpatiuId(spUnitar?.id || '')
-                } else {
-                  setSpatiuId('')
-                }
-              }}>
-                <option value="">— Alege imobil —</option>
-                {imobile.map(im => <option key={im.id} value={im.id}>{im.nume}{im.unitar ? ' (unitar)' : ''}</option>)}
-              </select>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label>Locație</label>
+              <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp); setContorId('') }} />
             </div>
-
-            {imobilId && (imobile.find(im => im.id === imobilId)?.unitar || loc.ascundeSpatiu) ? (
-              <div className="form-group" style={{ marginBottom: 12 }}>
-                <label>Spațiu</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13 }}>
-                  <i className="ti ti-lock" style={{ fontSize: 13, color: 'var(--blue)' }} />
-                  <span style={{ fontWeight: 500 }}>{imobile.find(im => im.id === imobilId)?.adresa ? `${imobile.find(im => im.id === imobilId).adresa} · ` : ''}{spatiiImobil[0]?.denumire || '—'}</span>
-                </div>
-              </div>
-            ) : imobilId && (
-              <div className="form-group" style={{ marginBottom: 12 }}>
-                <label>Spațiu</label>
-                <select value={spatiuId} onChange={e => { setSpatiuId(e.target.value); setContorId('') }}>
-                  <option value="">— Alege spațiu —</option>
-                  {spatiiImobil.map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}
-                </select>
-              </div>
-            )}
 
             {spatiuId && (
               <div className="form-group" style={{ marginBottom: 0 }}>

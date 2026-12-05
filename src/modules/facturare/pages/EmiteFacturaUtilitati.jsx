@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Topbar from '../../../shared/components/Topbar'
+import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { useToast } from '../../../shared/components/Toast'
 import { getSpatii, getImobile, getContoare, getCitiri, getClienti, saveEmail } from '../../../shared/firebase/firestore'
 import { trimiteMail } from '../../../shared/services/emailService'
@@ -28,7 +29,6 @@ export default function EmiteFacturaUtilitati() {
     })
   }, [])
 
-  useEffect(() => { if (spatii.length === 1 && spatiuId !== spatii[0].id) setSpatiuId(spatii[0].id) }, [spatii])
 
   // Când se schimbă spațiul — încarcă contoarele și ultima citire
   useEffect(() => {
@@ -123,18 +123,7 @@ export default function EmiteFacturaUtilitati() {
           <div className="form-grid">
             <div className="form-group full">
               <label>Selectează spațiu *</label>
-              {spatii.length === 1
-                ? <div style={{ padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13, fontWeight: 500 }}>{spatii[0].denumire}</div>
-                : <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
-                <option value="">— Alege spațiu —</option>
-                {imobile.map(im => (
-                  <optgroup key={im.id} label={im.nume}>
-                    {spatii.filter(s => s.imobilId === im.id).map(s => (
-                      <option key={s.id} value={s.id}>{s.denumire}{s.suprafata ? ` (${s.suprafata} mp)` : ''}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>}
+              <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(im, sp) => setSpatiuId(sp)} />
             </div>
             {client && (
               <>
