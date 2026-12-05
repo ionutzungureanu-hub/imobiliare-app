@@ -46,9 +46,10 @@ const calculeazaCitire = (r) => {
   const vechi = r.idxV === '' || r.idxV == null ? null : nrDin(r.idxV)
   const nou = r.idxN === '' || r.idxN == null ? null : nrDin(r.idxN)
   const consum = vechi != null && nou != null && nou >= vechi ? Math.round((nou - vechi) * 1000) / 1000 : null
-  const det = { unitPret: r.unitPret, unitate: r.unitate, pcs: r.pcs }
+  const up = r.tipServiciu === 'gaz' && r.unitPret !== 'lei/mc' ? 'lei/kWh' : r.unitPret   // gaz: implicit lei/kWh, cu PCS
+  const det = { unitPret: up, unitate: r.unitate, pcs: r.pcs }
   const cant = cantitatePret(det, consum)
-  const kwh = r.unitPret === 'lei/kWh' && r.unitate === 'mc' && r.pcs != null && consum != null ? Math.round(consum * r.pcs * 100) / 100 : null
+  const kwh = up === 'lei/kWh' && r.unitate === 'mc' && r.pcs != null && consum != null ? Math.round(consum * r.pcs * 100) / 100 : null
   const suma = consum != null && cant != null && r.pret != null ? rot2(cant * r.pret) : ''
   return { consum, consumKwh: kwh, suma, cpVechi: vechi, cpNou: nou }
 }
@@ -67,6 +68,18 @@ const pretUltimaFactura = (facturi, imobilId, t) => {
   }
   return null
 }
+
+// Toate prețurile disponibile din facturile imobilului pentru un tip (cele mai noi primele), pentru alegere manuală
+const optiuniPret = (facturi, imobilId, t) => facturi
+  .filter((f) => f.imobilId === imobilId && f.tipServiciu === t)
+  .sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || '')))
+  .map((f) => {
+    const total = Number(f.totalCuTva) || 0
+    let pret = f.pretFinalCuTva != null ? Number(f.pretFinalCuTva) : null, mediu = false, unitPret = f.unitatePret || ''
+    if (pret == null && t === 'energie' && Number(f.consum) > 0 && total > 0) { pret = total / Number(f.consum); mediu = true; unitPret = 'lei/kWh' }
+    if (pret == null && t === 'gaz' && Number(f.consumKwh) > 0 && total > 0) { pret = total / Number(f.consumKwh); mediu = true; unitPret = 'lei/kWh' }
+    return pret == null ? null : { id: f.id, pret: Math.round(pret * 10000) / 10000, unitPret, pcs: f.pcs ?? null, furnizor: f.furnizor || '', data: f.dataEmitere || '', mediu, corectie: esteCorectie(f) }
+  }).filter(Boolean)
 
 // Rânduri din indexurile validate (energie, gaz): prețul = ultima factură a tipului, consumul = diferența dintre indexuri
 const randuriDinCitiri = ({ contoare, citiri, facturi, imobilId, spatiuId, luna, anterior, existente }) => {
@@ -239,6 +252,11 @@ export default function FisaLunii() {
     modifica({ randuri: [...randuri.filter((r) => !(r.tip === 'factura' && acoperite.has(r.tipServiciu) && !r.cpNou)), ...noi] })
     toast(`Adăugat din indexuri: ${noi.map((r) => r.denumire).join(', ')}.`)
   }
+  const seteazaPret = (r, txt) => editeazaCitire(r, { pretTxt: txt, pret: String(txt).trim() === '' ? null : nrDin(txt), pretMediu: false })
+  const preiaPret = (r, o) => editeazaCitire(r, {
+    pret: o.pret, pretTxt: String(o.pret).replace('.', ','), unitPret: o.unitPret || r.unitPret, pcs: o.pcs ?? r.pcs,
+    furnizor: o.furnizor, pretData: o.data, pretMediu: o.mediu,
+  })
   const editeazaCitire = (r, patch) => setRand(r.id, { ...patch, ...calculeazaCitire({ ...r, ...patch }) })
   const adaugaChirie = (c) => {
     const ent = entitati.find((e) => e.nume === c.entitate)
@@ -458,12 +476,35 @@ export default function FisaLunii() {
                               <input inputMode="decimal" disabled={!editabil} value={r.idxV ?? ''} onChange={(e) => editeazaCitire(r, { idxV: e.target.value })} style={{ width: '100%' }} /></div>
                             <div><label style={eticheta}>Index nou{r.citireData ? ` (${zi(r.citireData)})` : ''}</label>
                               <input inputMode="decimal" disabled={!editabil} value={r.idxN ?? ''} onChange={(e) => editeazaCitire(r, { idxN: e.target.value })} style={{ width: '100%' }} /></div>
+                            <div><label style={eticheta}>Preț ({r.tipServiciu === 'gaz' && r.unitPret === 'lei/mc' ? 'lei/mc' : r.tipServiciu === 'gaz' ? 'lei/kWh' : 'lei/kWh'})</label>
+                              <input inputMode="decimal" disabled={!editabil} placeholder="ex. 1,64" value={r.pretTxt ?? (r.pret != null ? String(r.pret).replace('.', ',') : '')} onChange={(e) => seteazaPret(r, e.target.value)} style={{ width: '100%' }} /></div>
                           </div>
+                          {r.tipServiciu === 'gaz' && editabil && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8, marginTop: 8 }}>
+                              <div><label style={eticheta}>Prețul e în</label>
+                                <select value={r.unitPret === 'lei/mc' ? 'lei/mc' : 'lei/kWh'} onChange={(e) => editeazaCitire(r, { unitPret: e.target.value })} style={{ width: '100%' }}>
+                                  <option value="lei/kWh">lei/kWh (cu PCS)</option><option value="lei/mc">lei/mc</option></select></div>
+                              {r.unitPret !== 'lei/mc' && <div><label style={eticheta}>PCS (kWh/mc)</label>
+                                <input inputMode="decimal" value={r.pcsTxt ?? (r.pcs != null ? String(r.pcs).replace('.', ',') : '')} onChange={(e) => editeazaCitire(r, { pcsTxt: e.target.value, pcs: String(e.target.value).trim() === '' ? null : nrDin(e.target.value) })} style={{ width: '100%' }} /></div>}
+                            </div>
+                          )}
+                          {editabil && (() => {
+                            const opt = optiuniPret(facturi, imobilId, r.tipServiciu)
+                            return (
+                              <div style={{ marginTop: 8 }}>
+                                <label style={eticheta}>Preia prețul dintr-o factură</label>
+                                <select value="" onChange={(e) => { const o = opt.find((x) => x.id === e.target.value); if (o) preiaPret(r, o) }} style={{ width: '100%' }}>
+                                  <option value="">{opt.length ? 'Alege factura…' : 'Nicio factură cu preț pentru acest tip'}</option>
+                                  {opt.map((o) => <option key={o.id} value={o.id}>{zi(o.data)} · {o.furnizor} · {String(o.pret).replace('.', ',')} {o.unitPret || 'lei/kWh'}{o.mediu ? ' (mediu)' : ''}{o.corectie ? ' (regularizare)' : ''}</option>)}
+                                </select>
+                              </div>
+                            )
+                          })()}
                           <div style={{ fontSize: 12, marginTop: 6, color: r.consum != null && r.pret != null ? '#2e7d32' : '#a15c00' }}>
                             {r.consum != null && r.pret != null
-                              ? `${Number(r.consum).toLocaleString('ro-RO', { maximumFractionDigits: 3 })} ${r.unitate || ''}${r.consumKwh != null ? ` (${Number(r.consumKwh).toLocaleString('ro-RO', { maximumFractionDigits: 2 })} kWh)` : ''} × ${Number(r.pret).toLocaleString('ro-RO', { maximumFractionDigits: 4 })} ${r.unitPret || 'lei/unitate'}`
-                              : r.idxV == null || r.idxV === '' ? 'Completează indexul vechi.' : r.pret == null ? 'Nu am găsit preț într-o factură a acestui tip: completează suma manual.' : 'Indexul nou e mai mic decât cel vechi.'}
-                            {r.pret != null && <span style={{ color: '#777' }}> · {r.pretMediu ? 'preț mediu (total ÷ consum)' : 'preț'} din factura {r.furnizor ? `${r.furnizor} ` : ''}din {zi(r.pretData)}</span>}
+                              ? `${Number(r.consum).toLocaleString('ro-RO', { maximumFractionDigits: 3 })} ${r.unitate || ''}${r.consumKwh != null ? ` (${Number(r.consumKwh).toLocaleString('ro-RO', { maximumFractionDigits: 2 })} kWh)` : ''} × ${Number(r.pret).toLocaleString('ro-RO', { maximumFractionDigits: 4 })} ${r.unitPret || 'lei/kWh'} = ${lei(r.suma)} lei`
+                              : r.idxV == null || r.idxV === '' ? 'Completează indexul vechi.' : r.consum == null ? 'Indexul nou e mai mic decât cel vechi.' : r.pret == null ? 'Completează prețul pe unitate sau alege-l dintr-o factură.' : r.unitPret !== 'lei/mc' && r.tipServiciu === 'gaz' ? 'Completează PCS-ul.' : ''}
+                            {r.pret != null && r.pretData && <span style={{ color: '#777' }}> · preț {r.pretMediu ? 'mediu ' : ''}din factura {r.furnizor ? `${r.furnizor} ` : ''}din {zi(r.pretData)}</span>}
                           </div>
                         </div>
                       )}
