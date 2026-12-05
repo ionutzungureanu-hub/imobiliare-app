@@ -6,7 +6,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { auth, storage } from '../../../shared/firebase/config'
-import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas, getClienti, getFiseLuna, getContoareSpatiu, getCitiriSpatiu2, getRegistru, getEntitatiEmitente } from '../../../shared/firebase/firestore'
+import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas, getClienti, getFiseLuna, getContoareSpatiu, getCitiriSpatiu2, getRegistru, getEntitatiEmitente, logTrimitere } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail } from '../services/cartonas'
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas, cantitatePret } from '../services/fisaCalcul'
@@ -386,7 +386,10 @@ export default function FisaLunii() {
 
   const amTrimis = async () => {
     setOcupat('trimis')
-    try { await salveaza({ stare: 'trimisa', trimisaLa: new Date().toISOString(), trimisaDe: user?.email || null }); toast('Marcată ca trimisă.') } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') }
+    try {
+      await salveaza({ stare: 'trimisa', trimisaLa: new Date().toISOString(), trimisaDe: user?.email || null }); toast(pj ? 'Marcată ca finalizată.' : 'Marcată ca trimisă.')
+      if (!pj) logTrimitere({ tip: carton ? 'cartonas' : 'pdf', canal: 'whatsapp', spatiuId, imobilId, clientNume: chiriasNume, detalii: `${numeLuna(luna)} · ${lei(total)} lei` })
+    } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') }
     setOcupat('')
   }
   const redeschide = async () => { try { await salveaza({ stare: 'draft', trimisaLa: null }); setPdf(null) } catch (e) { toast(mesajEroare(e, 'Salvare'), 'error') } }

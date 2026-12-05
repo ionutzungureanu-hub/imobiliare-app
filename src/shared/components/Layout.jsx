@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
 import ErrorBoundary from './ErrorBoundary'
-import { numarIndexuriPrimite, numarCereriPortal } from '../firebase/firestore'
+import { numarIndexuriPrimite } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
 import { moduleDinCale } from '../config/moduleCatalog'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
@@ -45,12 +45,10 @@ export default function Layout() {
   }, [])
   useEffect(() => pornesteAccesibilitate(), [])
   const [inAsteptare, setInAsteptare] = useState(0)
-  const [cereriNoi, setCereriNoi] = useState(0)
   useEffect(() => {
     numarIndexuriPrimite('asteptare').then(setInAsteptare).catch(() => {})
-    numarCereriPortal('nou').then(setCereriNoi).catch(() => {})
   }, [location.pathname])
-  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'cereri' ? cereriNoi : 0
+  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : 0
   const { moduleMeniu, bara } = useMeniu()
   // Meniul decide ce se vede (Setări → Administrare meniu)
   const nav = moduleMeniu().map(m => ({ key: m.key, to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
@@ -189,7 +187,7 @@ function getPageTitle(path) {
   const map = {
     '/dashboard': 'Dashboard', '/clienti': 'Lista clienți',
     '/spatii': 'Imobile și spații', '/utilitati': 'Utilități',
-    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
+    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
     '/nota-calcul': 'Notă de calcul',
     '/validare-indexuri': 'Validare indexuri',
     '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',
