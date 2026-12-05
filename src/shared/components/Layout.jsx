@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
 import ErrorBoundary from './ErrorBoundary'
-import { getIndexuriPrimite, getCereriPortal } from '../firebase/firestore'
+import { numarIndexuriPrimite, numarCereriPortal } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
 import { moduleDinCale } from '../config/moduleCatalog'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
@@ -47,8 +47,8 @@ export default function Layout() {
   const [inAsteptare, setInAsteptare] = useState(0)
   const [cereriNoi, setCereriNoi] = useState(0)
   useEffect(() => {
-    getIndexuriPrimite('asteptare').then(l => setInAsteptare(l.length)).catch(() => {})
-    getCereriPortal('nou').then(l => setCereriNoi(l.length)).catch(() => {})
+    numarIndexuriPrimite('asteptare').then(setInAsteptare).catch(() => {})
+    numarCereriPortal('nou').then(setCereriNoi).catch(() => {})
   }, [location.pathname])
   const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'cereri' ? cereriNoi : 0
   const { moduleMeniu, bara } = useMeniu()
