@@ -18,7 +18,6 @@ const Spatii               = lazy(() => import('./modules/administrare/pages/Spa
 const Comunicare = lazy(() => import('./modules/administrare/pages/Comunicare'))
 const Citire = lazy(() => import('./modules/administrare/pages/Citire'))
 const NotaCalcul               = lazy(() => import('./modules/administrare/pages/NotaCalcul'))
-const NotaAdministratie          = lazy(() => import('./modules/administrare/pages/NotaAdministratie'))
 const PortalSetari                   = lazy(() => import('./modules/administrare/pages/PortalSetari'))
 const IstoricSpatiu                    = lazy(() => import('./modules/administrare/pages/IstoricSpatiu'))
 const Biblioteca                         = lazy(() => import('./modules/administrare/pages/Biblioteca'))
@@ -71,6 +70,12 @@ function PageLoading() {
   )
 }
 
+// Vechea adresă a notei către administrație: acum e fila „Notă administrație” din Indexuri consum (păstrează parametrii)
+function RedirectNota() {
+  const { search } = useLocation()
+  return <Navigate to={`/citire${search ? `${search}&` : '?'}tab=nota`} replace />
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -101,7 +106,7 @@ export default function App() {
               <Route path="biblioteca"       element={<Garda k="biblioteca"><Biblioteca /></Garda>} />
               <Route path="utilitati-mobile" element={<Navigate to="/citire" replace />} />
               <Route path="spatii/:spatiuId/istoric" element={<Garda k="spatii"><IstoricSpatiu /></Garda>} />
-              <Route path="nota-administratie"       element={<Garda k="nota"><NotaAdministratie /></Garda>} />
+              <Route path="nota-administratie"       element={<RedirectNota />} />
               <Route path="contracte"                element={<Garda k="contracte"><Contracte /></Garda>} />
               <Route path="rapoarte"                 element={<Garda k="rapoarte"><Rapoarte /></Garda>} />
               <Route path="spatii/:spatiuId/portal"  element={<Garda k="spatii"><PortalSetari /></Garda>} />

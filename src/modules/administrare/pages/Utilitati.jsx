@@ -11,7 +11,7 @@ import {
   getSpatii, getClienti, getImobile,
   getContoareSpatiu, saveContor, deleteContor,
   getCitiriContor, saveCitire, deleteCitire2,
-  getPreturiImobil, updateSpatiuMod,
+  getPreturiImobil, updateSpatiuMod, updateSpatiuConsumComunicat,
   getAllContoareCuCitiri
 } from '../../../shared/firebase/firestore'
 import { extractIndexFromImage, fileToBase64 } from '../services/ocrService'
@@ -22,8 +22,9 @@ import { SceletTabel } from '../../../shared/components/Schelet'
 const TODAY = new Date().toISOString().split('T')[0]
 
 // ── Contor card component ─────────────────────────────────────
-function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric, onSuccess, onError }) {
+function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric, onSuccess, onError, consumComunicat = false }) {
   const [index,       setIndex]       = useState('')
+  const [consumIn,    setConsumIn]    = useState('')
   const [valoare,     setValoare]     = useState('')
   const [data,        setData]        = useState(TODAY)
   const [nota,        setNota]        = useState('')
@@ -40,8 +41,13 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
 
   const ultima  = citiri[0]
   const pret    = preturi[numeContor] || 0
-  const consum  = contor.mod === 'index' && index && ultima?.index != null
-    ? Math.max(0, Number(index) - Number(ultima.index)) : null
+  // Apă cu consum comunicat de administrator: se introduce consumul, iar indexul nou = ultimul index + consum
+  const modConsum = !!consumComunicat && contor.mod === 'index' && /ap[ăa]/i.test(numeContor)
+  const indexNouCalc = modConsum && consumIn !== '' ? Number((Number(ultima?.index ?? 0) + Number(consumIn)).toFixed(3)) : null
+  const consum  = modConsum
+    ? (consumIn !== '' ? Number(consumIn) : null)
+    : (contor.mod === 'index' && index && ultima?.index != null
+      ? Math.max(0, Number(index) - Number(ultima.index)) : null)
   const valCalc = consum !== null && pret > 0 ? consum * pret : null
 
   const handleOCR = async (file) => {
@@ -58,7 +64,8 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
   }
 
   const handleSave = async () => {
-    if (contor.mod === 'index' && !index) { onError && onError('Introdu indexul.'); return }
+    if (modConsum && consumIn === '') { onError && onError('Introdu consumul comunicat.'); return }
+    if (!modConsum && contor.mod === 'index' && !index) { onError && onError('Introdu indexul.'); return }
     if (contor.mod !== 'index' && !valoare) { onError && onError('Introdu suma.'); return }
     setSaving(true)
     try {
@@ -70,15 +77,16 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
         um:             contor.um,
         mod:            contor.mod,
         destinatie:     contor.destinatie,
-        index:          contor.mod === 'index' ? Number(index) : null,
+        index:          contor.mod === 'index' ? (modConsum ? indexNouCalc : Number(index)) : null,
         indexPrecedent: ultima?.index ?? null,
         consum,
         pret,
         valoare:        contor.mod === 'index' ? valCalc : Number(valoare),
         data:           data || TODAY,
-        nota:           nota || '',
+        nota:           nota || (modConsum ? 'Consum comunicat de administrator' : ''),
+        ...(modConsum ? { consumComunicat: true } : {}),
       })
-      setIndex(''); setValoare(''); setNota(''); setOcrStatus('')
+      setIndex(''); setConsumIn(''); setValoare(''); setNota(''); setOcrStatus('')
       onSuccess && onSuccess(`Citire salvată — ${numeContor}`)
       onSave()
     } catch (err) {
@@ -126,7 +134,7 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
         <div style={{ flex: '1 1 160px', minWidth: 140 }}>
           <div style={{ fontWeight: 600, fontSize: 14 }}>{numeContor}</div>
           <div style={{ fontSize: 11, color: 'var(--slate)' }}>
-            {isIdx ? `Index · ${contor.um}` : contor.mod === 'fix' ? 'Sumă fixă' : 'Sumă bloc'}
+            {modConsum ? `Consum comunicat · ${contor.um}` : isIdx ? `Index · ${contor.um}` : contor.mod === 'fix' ? 'Sumă fixă' : 'Sumă bloc'}
             {pret > 0 && isIdx && ` · ${pret} RON/${contor.um}`}
           </div>
         </div>
@@ -148,16 +156,16 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
         <div style={{ flex: '1 1 150px', minWidth: 120 }}>
           <input
             type="number"
-            value={isIdx ? index : valoare}
-            onChange={e => isIdx ? setIndex(e.target.value) : setValoare(e.target.value)}
-            placeholder={isIdx ? (ultima ? `> ${ultima.index}` : 'Index inițial') : 'Sumă RON'}
-            step={isIdx ? '1' : '0.01'}
+            value={modConsum ? consumIn : isIdx ? index : valoare}
+            onChange={e => modConsum ? setConsumIn(e.target.value) : isIdx ? setIndex(e.target.value) : setValoare(e.target.value)}
+            placeholder={modConsum ? `Consum ${contor.um}` : isIdx ? (ultima ? `> ${ultima.index}` : 'Index inițial') : 'Sumă RON'}
+            step={isIdx && !modConsum ? '1' : '0.01'}
             onKeyDown={e => e.key === 'Enter' && handleSave()}
             style={{ width: '100%', padding: '8px 10px', fontSize: 16, fontWeight: 700, textAlign: 'center', border: `2px solid ${accent}`, borderRadius: 8, color: accent, boxSizing: 'border-box' }}
           />
           {isIdx && consum !== null && (
             <div style={{ marginTop: 3, fontSize: 11, textAlign: 'center', color: 'var(--green)' }}>
-              +{consum} {contor.um}{valCalc !== null && <> · <strong>{fmt(valCalc)} RON</strong></>}
+              +{consum} {contor.um}{modConsum && indexNouCalc !== null && <> → index {indexNouCalc}</>}{valCalc !== null && <> · <strong>{fmt(valCalc)} RON</strong></>}
             </div>
           )}
         </div>
@@ -165,7 +173,7 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
         <input type="date" value={data} onChange={e => setData(e.target.value)}
           style={{ width: 138, padding: '8px 6px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
 
-        {isIdx && (
+        {isIdx && !modConsum && (
           <>
             <button className="btn btn-ghost btn-sm" style={{ padding: '9px 10px' }}
               onClick={() => fileRef.current?.click()} disabled={ocrStatus === 'processing'} title="Fotografiază contorul">
@@ -177,11 +185,11 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
           </>
         )}
 
-        <button onClick={handleSave} disabled={saving || !(isIdx ? index : valoare)}
+        <button onClick={handleSave} disabled={saving || !(modConsum ? consumIn : isIdx ? index : valoare)}
           style={{
-            padding: '9px 16px', background: saving || !(isIdx ? index : valoare) ? 'var(--slate)' : 'var(--blue)',
+            padding: '9px 16px', background: saving || !(modConsum ? consumIn : isIdx ? index : valoare) ? 'var(--slate)' : 'var(--blue)',
             color: 'white', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 700,
-            cursor: saving || !(isIdx ? index : valoare) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
+            cursor: saving || !(modConsum ? consumIn : isIdx ? index : valoare) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit',
           }}>
           <i className={`ti ${saving ? 'ti-refresh' : 'ti-device-floppy'}`} /> {saving ? 'Se salvează…' : 'Salvează'}
         </button>
@@ -569,6 +577,11 @@ export default function Utilitati() {
                     {m === 'nota' ? '🧮 Notă calcul' : '🧾 Facturare'}
                   </button>
                 ))}
+                <button onClick={() => updateSpatiuConsumComunicat(spatiuId, !spatiu.consumComunicat).then(loadContoare)}
+                  title="La acest spațiu administratorul blocului comunică consumul de apă; îl introduci direct, nu indexul"
+                  className={`btn btn-sm ${spatiu.consumComunicat ? 'btn-primary' : 'btn-ghost'}`} style={{ marginLeft: 8 }}>
+                  <i className="ti ti-droplet" /> Apă: consum comunicat de administrator
+                </button>
               </div>
             )}
           </div>
@@ -605,14 +618,14 @@ export default function Utilitati() {
                   <span style={{ fontSize: 11, color: '#7c3aed80' }}>— indexuri transmise la bloc</span>
                 </div>
                 {ctAdministratie.map(c => (
-                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []}
+                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []} consumComunicat={!!spatiu?.consumComunicat}
                     preturi={preturi} onSave={loadContoare} onDelete={handleDeleteContor}
                     onExportIstoric={exportIstoricContor}
                     onSuccess={(msg) => toast(msg)}
                     onError={(msg) => toast(msg, 'error')} />
                 ))}
                 <button className="btn btn-ghost btn-sm" style={{ width: '100%', marginBottom: 8 }}
-                  onClick={() => navigate(`/nota-administratie?imobilId=${imobilId}&spatiuId=${spatiuId}`)}>
+                  onClick={() => navigate(`/citire?tab=nota&imobilId=${imobilId}&spatiuId=${spatiuId}`)}>
                   <i className="ti ti-file-text" /> Generează notă administrație
                 </button>
               </div>
@@ -629,7 +642,7 @@ export default function Utilitati() {
                   <span style={{ fontSize: 11, color: '#0284c780' }}>— introdusă după primirea chitanței</span>
                 </div>
                 {ctBloc.map(c => (
-                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []}
+                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []} consumComunicat={!!spatiu?.consumComunicat}
                     preturi={preturi} onSave={loadContoare} onDelete={handleDeleteContor}
                     onExportIstoric={exportIstoricContor}
                     onSuccess={(msg) => toast(msg)}
@@ -648,7 +661,7 @@ export default function Utilitati() {
                   </span>
                 </div>
                 {ctChirias.map(c => (
-                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []}
+                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []} consumComunicat={!!spatiu?.consumComunicat}
                     preturi={preturi} onSave={loadContoare} onDelete={handleDeleteContor}
                     onExportIstoric={exportIstoricContor}
                     onSuccess={(msg) => toast(msg)}
@@ -665,7 +678,7 @@ export default function Utilitati() {
                   <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--slate)', textTransform: 'uppercase', letterSpacing: '.5px' }}>Intern</span>
                 </div>
                 {ctIntern.map(c => (
-                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []}
+                  <ContorCard key={c.id} contor={c} citiri={citiriMap[c.id] || []} consumComunicat={!!spatiu?.consumComunicat}
                     preturi={preturi} onSave={loadContoare} onDelete={handleDeleteContor}
                     onExportIstoric={exportIstoricContor}
                     onSuccess={(msg) => toast(msg)}

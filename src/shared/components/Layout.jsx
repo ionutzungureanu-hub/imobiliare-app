@@ -53,18 +53,27 @@ export default function Layout() {
   const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'cereri' ? cereriNoi : 0
   const { moduleMeniu, bara } = useMeniu()
   // Meniul decide ce se vede (Setări → Administrare meniu)
-  const nav = moduleMeniu().map(m => ({ to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
+  const nav = moduleMeniu().map(m => ({ key: m.key, to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
   const MOBILE_NAV = bara().map(m => ({ to: m.to, icon: m.icon, label: m.scurt || m.label, badge: m.badge }))
-  // Meniul are un singur element pe secțiune; paginile secțiunii apar ca file deasupra conținutului
-  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Facturare': 'ti-receipt', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
+  // Meniu în cascadă: fiecare secțiune se desface și arată paginile ei; secțiunea cu o singură pagină e link direct
+  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
   const sectiuni = []
   nav.forEach(m => {
     let g = sectiuni.find(x => x.nume === m.section)
     if (!g) { g = { nume: m.section, items: [] }; sectiuni.push(g) }
     g.items.push(m)
   })
-  const sectiuneActiva = moduleDinCale(location.pathname)?.section
+  const moduleActiv = moduleDinCale(location.pathname)
+  const sectiuneActiva = moduleActiv?.section
   const taburiSectiune = sectiuni.find(g => g.nume === sectiuneActiva)?.items || []
+  // secțiunile desfăcute: se țin minte, iar cea în care te afli se desface singură
+  const [deschise, setDeschise] = useState(() => { try { return JSON.parse(localStorage.getItem('meniu_deschise') || '{}') } catch { return {} } })
+  useEffect(() => {
+    if (!sectiuneActiva) return
+    setDeschise(d => (d[sectiuneActiva] ? d : { ...d, [sectiuneActiva]: true }))
+  }, [sectiuneActiva])
+  useEffect(() => { try { localStorage.setItem('meniu_deschise', JSON.stringify(deschise)) } catch {} }, [deschise])
+  const comuta = (nume) => setDeschise(d => ({ ...d, [nume]: !d[nume] }))
 
   return (
     <ToastProvider>
@@ -88,14 +97,41 @@ export default function Layout() {
           <nav className="sidebar-nav" aria-label="Meniu principal">
             {sectiuni.map(g => {
               const total = g.items.reduce((t, m) => t + nrBadge(m.badge), 0)
+              const icon = ICON_SECTIUNE[g.nume] || g.items[0].icon
+              if (g.items.length === 1) {
+                return (
+                  <NavLink key={g.nume} to={g.items[0].to}
+                    className={() => `nav-item${sectiuneActiva === g.nume ? ' active' : ''}`}
+                    onClick={() => setSidebarOpen(false)}>
+                    <i className={`ti ${icon}`} />
+                    {g.nume}
+                    {total > 0 && <Badge n={total} />}
+                  </NavLink>
+                )
+              }
+              const deschis = !!deschise[g.nume]
               return (
-                <NavLink key={g.nume} to={g.items[0].to}
-                  className={() => `nav-item${sectiuneActiva === g.nume ? ' active' : ''}`}
-                  onClick={() => setSidebarOpen(false)}>
-                  <i className={`ti ${ICON_SECTIUNE[g.nume] || g.items[0].icon}`} />
-                  {g.nume}
-                  {total > 0 && <Badge n={total} />}
-                </NavLink>
+                <div key={g.nume}>
+                  <button type="button" className={`nav-item nav-group${sectiuneActiva === g.nume ? ' active' : ''}`}
+                    aria-expanded={deschis} onClick={() => comuta(g.nume)}>
+                    <i className={`ti ${icon}`} />
+                    {g.nume}
+                    {!deschis && total > 0 && <Badge n={total} />}
+                    <i className={`ti ti-chevron-${deschis ? 'up' : 'down'} nav-chevron`} style={{ marginLeft: !deschis && total > 0 ? 6 : 'auto' }} />
+                  </button>
+                  {deschis && (
+                    <div className="nav-sub-list" role="group" aria-label={g.nume}>
+                      {g.items.map(m => (
+                        <NavLink key={m.key} to={m.to}
+                          className={() => `nav-item nav-sub${moduleActiv?.key === m.key ? ' active' : ''}`}
+                          onClick={() => setSidebarOpen(false)}>
+                          {m.label}
+                          {nrBadge(m.badge) > 0 && <Badge n={nrBadge(m.badge)} />}
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )
             })}
           </nav>
@@ -120,28 +156,13 @@ export default function Layout() {
                 <i className="ti ti-menu-2" />
               </button>
               <div className="topbar-left">
+                {sectiuneActiva && taburiSectiune.length > 1 && <div className="crumb">{sectiuneActiva}</div>}
                 <h1>{getPageTitle(location.pathname)}</h1>
               </div>
             </div>
             <GlobalSearch isAdmin={isAdmin} isMobile={isMobile} />
             <div className="topbar-right" id="topbar-actions" />
           </div>
-          {taburiSectiune.length > 1 && (
-            <div role="tablist" aria-label="Pagini din secțiune" style={{ display: 'flex', gap: 2, background: 'var(--white)', borderBottom: '1px solid var(--border)', padding: '0 20px', overflowX: 'auto' }}>
-              {taburiSectiune.map(t => {
-                const on = moduleDinCale(location.pathname)?.key === t.key
-                return (
-                  <NavLink key={t.key} to={t.to} role="tab" aria-selected={on} style={{
-                    padding: '12px 16px', whiteSpace: 'nowrap', textDecoration: 'none', fontSize: 13, fontWeight: 600,
-                    borderBottom: `3px solid ${on ? 'var(--blue)' : 'transparent'}`, color: on ? 'var(--blue)' : 'var(--slate)',
-                  }}>
-                    {t.label}
-                    {t.badge && nrBadge(t.badge) > 0 && <span style={{ marginLeft: 6, background: '#9B2C2C', color: '#fff', borderRadius: 10, fontSize: 11, fontWeight: 700, padding: '1px 7px' }}>{nrBadge(t.badge)}</span>}
-                  </NavLink>
-                )
-              })}
-            </div>
-          )}
           <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
         </div>
 
@@ -166,10 +187,10 @@ export default function Layout() {
 
 function getPageTitle(path) {
   const map = {
-    '/dashboard': 'Dashboard', '/clienti': 'Clienți',
+    '/dashboard': 'Dashboard', '/clienti': 'Lista clienți',
     '/spatii': 'Imobile și spații', '/utilitati': 'Utilități',
-    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Citire indexuri', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Fișa lunii', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
-    '/nota-calcul': 'Notă de calcul', '/nota-administratie': 'Notă apă bloc',
+    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/comunicare': 'Comunicare', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/fisa-lunii': 'Fișa lunii', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
+    '/nota-calcul': 'Notă de calcul',
     '/validare-indexuri': 'Validare indexuri',
     '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',
     '/emite': 'Factură chirie',

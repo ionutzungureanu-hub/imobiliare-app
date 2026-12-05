@@ -50,6 +50,13 @@ body {
 .nav-item:hover     { background: var(--slate-light); color: var(--text); }
 .nav-item.active    { background: var(--blue-light); color: var(--blue); }
 .nav-item i         { font-size: 17px; flex-shrink: 0; }
+/* Meniu în cascadă */
+button.nav-item     { width: 100%; background: none; border: none; font-family: inherit; text-align: left; }
+.nav-group .nav-chevron { font-size: 14px; opacity: .65; }
+.nav-sub-list       { margin: 0 0 4px 0; padding-left: 14px; border-left: 2px solid rgba(217,191,138,.35); margin-left: 20px; }
+.nav-sub            { padding: 7px 10px; font-size: 12.5px; margin-bottom: 1px; }
+.nav-sub.active     { font-weight: 600; }
+.crumb              { font-size: 11px; color: var(--slate); letter-spacing: .04em; text-transform: uppercase; line-height: 1.1; margin-bottom: 1px; }
 .sidebar-footer     { padding: 14px; border-top: 1px solid var(--border); }
 
 /* ── Topbar ─────────────────────────────────────── */

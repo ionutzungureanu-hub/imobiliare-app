@@ -5,11 +5,12 @@ import { getIndexuriPrimite } from '../../../shared/firebase/firestore'
 const Utilitati        = lazy(() => import('./Utilitati'))
 const UtilitatiMobile  = lazy(() => import('./UtilitatiMobile'))
 const ValidareIndexuri = lazy(() => import('./ValidareIndexuri'))
+const NotaAdministratie = lazy(() => import('./NotaAdministratie'))
 
-// Ecran unic pentru citirea lunară: introducere indexuri + validarea celor primite de la chiriași
+// Ecran unic pentru indexuri și consum: citire, validarea indexurilor primite de la chiriași, nota către administrația blocului
 export default function Citire() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'validare' ? 'validare' : 'citire'
+  const tab = ['validare', 'nota'].includes(params.get('tab')) ? params.get('tab') : 'citire'
   const [nr, setNr] = useState(0)
   const [mobil, setMobil] = useState(window.innerWidth <= 768)
 
@@ -37,15 +38,16 @@ export default function Citire() {
   return (
     <div>
       <div style={{ display: 'flex', background: 'var(--white)', borderBottom: '1px solid var(--border)', padding: '0 12px' }}>
-        <Tab id="citire" icon={mobil ? 'ti-bolt' : 'ti-plug'}>Citire indexuri</Tab>
+        <Tab id="citire" icon={mobil ? 'ti-bolt' : 'ti-plug'}>Citire</Tab>
         <Tab id="validare" icon="ti-checks">
           De validat{nr > 0 && (
             <span style={{ marginLeft: 6, background: '#9B2C2C', color: '#fff', borderRadius: 10, fontSize: 11, padding: '1px 7px' }}>{nr}</span>
           )}
         </Tab>
+        <Tab id="nota" icon="ti-droplet">{mobil ? 'Notă adm.' : 'Notă administrație'}</Tab>
       </div>
       <Suspense fallback={<div style={{ padding: 24, color: 'var(--slate)' }}>Se încarcă...</div>}>
-        {tab === 'validare' ? <ValidareIndexuri /> : (mobil ? <UtilitatiMobile /> : <Utilitati />)}
+        {tab === 'validare' ? <ValidareIndexuri /> : tab === 'nota' ? <NotaAdministratie /> : (mobil ? <UtilitatiMobile /> : <Utilitati />)}
       </Suspense>
     </div>
   )

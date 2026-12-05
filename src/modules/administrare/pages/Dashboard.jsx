@@ -28,7 +28,7 @@ const GRUPURI = [
     culoare: '#8A6D3B',
     itemi: [
       { to: '/nota-calcul',        icon: 'ti-calculator', label: 'Notă calcul' },
-      { to: '/nota-administratie', icon: 'ti-droplet',    label: 'Notă apă bloc' },
+      { to: '/citire?tab=nota',    icon: 'ti-droplet',    label: 'Notă către administrație' },
       { to: '/biblioteca',         icon: 'ti-books',      label: 'Arhivă documente' },
       { to: '/contracte',          icon: 'ti-file-text',  label: 'Contracte', desktopOnly: true },
       { to: '/rapoarte',           icon: 'ti-chart-bar',  label: 'Rapoarte', desktopOnly: true },
