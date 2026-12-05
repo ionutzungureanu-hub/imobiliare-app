@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ref as stRef, uploadBytes } from 'firebase/storage'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
@@ -412,23 +412,29 @@ export default function FisaLunii() {
       ].filter(Boolean),
     }
   })
-  const blocFirma = pj && refacturari.length > 0 ? (
-    <div style={{ background: '#fff', border: `1px solid ${CULORI.border}`, borderRadius: 14, overflow: 'hidden', marginBottom: 12 }}>
-      <div style={{ background: CULORI.navy, color: '#fff', padding: '12px 16px', borderBottom: `3px solid ${CULORI.gold}` }}>
-        <div style={{ fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: CULORI.goldLight }}>Pentru facturare · nu se trimite</div>
-        <div style={{ fontWeight: 600, fontSize: 15, marginTop: 2 }}>{chiriasNume || spatiu?.denumire} · {numeLuna(luna)}</div>
-      </div>
+  // Cadrul albastru: tot ce trebuie transcris în programul de facturare (chirie + refacturare); NU se trimite
+  const cadruFirma = { border: `3px solid ${CULORI.navy}`, borderRadius: 4, padding: 12, background: '#E7ECF7', marginBottom: 14 }
+  const antetFirma = (
+    <div style={{ background: CULORI.navy, color: '#fff', margin: '-12px -12px 12px', padding: '12px 14px', borderBottom: `4px solid ${CULORI.gold}` }}>
+      <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', color: CULORI.goldLight }}>Pentru facturare · NU se trimite</div>
+      <div style={{ fontWeight: 700, fontSize: 16, marginTop: 3 }}>{chiriasNume || spatiu?.denumire} · {numeLuna(luna)}</div>
+    </div>
+  )
+  const liniiRefacturare = refacturari.length > 0 ? (
+    <div style={{ background: '#fff', border: `1px solid ${CULORI.navy}`, borderRadius: 4, overflow: 'hidden' }}>
       {refacturari.map((l, i) => (
-        <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderTop: i ? `1px solid ${CULORI.border}` : 'none' }}>
+        <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 14px', borderTop: i ? `1px solid ${CULORI.border}` : 'none' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, color: CULORI.text }}>{l.titlu}</div>
-            {l.detalii.map((d, j) => <div key={j} style={{ fontSize: 13, color: CULORI.slate, marginTop: 2 }}>{d}</div>)}
+            <div style={{ fontWeight: 700, color: CULORI.navy }}>{l.titlu}</div>
+            {l.detalii.map((d, j) => <div key={j} style={{ fontSize: 14, color: CULORI.text, marginTop: 2 }}>{d}</div>)}
           </div>
-          <div style={{ fontWeight: 700, color: CULORI.navy, whiteSpace: 'nowrap' }}>{l.total}</div>
+          <div style={{ fontWeight: 800, fontSize: 16, color: CULORI.navy, whiteSpace: 'nowrap' }}>{l.total}</div>
         </div>
       ))}
     </div>
   ) : null
+  // fără rând de chirie: cadrul apare singur, cu refacturarea
+  const blocFirma = pj && refacturari.length > 0 ? <div style={cadruFirma}>{antetFirma}{liniiRefacturare}</div> : null
 
   const card = { background: '#fff', border: '1px solid #e5e5e0', borderRadius: 10, padding: 14, marginBottom: 12 }
   const eticheta = { fontSize: 12, color: '#777', display: 'block', marginBottom: 3 }
@@ -495,8 +501,9 @@ export default function FisaLunii() {
               }
               const revino = () => setRand(r.id, { cpVechi: null, cpNou: null, suma: sumaF ?? r.suma })
               return (
-                <Fragment key={r.id}>
-                <div style={card}>
+                <div key={r.id} style={r.tip === 'chirie' && pj ? cadruFirma : undefined}>
+                {r.tip === 'chirie' && pj && antetFirma}
+                <div style={r.tip === 'chirie' && pj ? { ...card, border: `1px solid ${CULORI.navy}`, borderRadius: 4 } : card}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {r.tip === 'manual'
@@ -591,8 +598,8 @@ export default function FisaLunii() {
                     </details>
                   )}
                 </div>
-                {r.tip === 'chirie' && blocFirma}
-                </Fragment>
+                {r.tip === 'chirie' && pj && liniiRefacturare}
+                </div>
               )
             })}
             {!randuri.some((r) => r.tip === 'chirie') && blocFirma}
