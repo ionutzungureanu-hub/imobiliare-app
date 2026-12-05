@@ -25,7 +25,7 @@ const emptyImobil = () => ({
 const emptySpatiu = (imobilId = '', managerId = '') => ({
   denumire: '', suprafata: '', etaj: '', imobilId,
   clienti: [], clientId: '', status: 'Liber',
-  managerId, preiaMgrImobil: true,
+  managerId, preiaMgrImobil: true, consumComunicat: false,
 })
 
 export default function Spatii() {
@@ -156,7 +156,7 @@ export default function Spatii() {
       etaj: sp.etaj || '', imobilId: sp.imobilId || '',
       clienti: sp.clienti || [], clientId: sp.clientId || '',
       status: sp.status || 'Liber', managerId: sp.managerId || '',
-      preiaMgrImobil: sp.preiaMgrImobil !== false })
+      preiaMgrImobil: sp.preiaMgrImobil !== false, consumComunicat: !!sp.consumComunicat })
     setEditSId(sp.id); setModalS('edit')
   }
 
@@ -555,6 +555,17 @@ export default function Spatii() {
                     <option value="Rezervat">Rezervat</option>
                   </select>
                 </div>
+                {isAdmin && (
+                  <div className="form-group full" style={{ background: 'var(--slate-light)', borderRadius: 8, padding: 14 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 13 }}>
+                      <input type="checkbox" checked={!!formS.consumComunicat} onChange={e => setFormS(f => ({ ...f, consumComunicat: e.target.checked }))} style={{ width: 16, height: 16 }} />
+                      <div>
+                        <div style={{ fontWeight: 500 }}>Apă: consum comunicat de administratorul blocului</div>
+                        <div style={{ fontSize: 11, color: 'var(--slate)', marginTop: 2 }}>La citire, apa se introduce ca consum, nu ca index. Vizibil doar administratorului.</div>
+                      </div>
+                    </label>
+                  </div>
+                )}
                 <div className="form-group full" style={{ background: 'var(--slate-light)', borderRadius: 8, padding: 14 }}>
                   <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--blue)', marginBottom: 10, display: 'block', textTransform: 'uppercase', letterSpacing: '.5px' }}>Manager spațiu</label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginBottom: 10, fontSize: 13 }}>

@@ -4,6 +4,7 @@ import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
+import { useLocatieAuto } from '../../../shared/hooks/useLocatieAuto'
 import { getSpatii, getClienti, getContoareSpatiu, getCitiriContor } from '../../../shared/firebase/firestore'
 import { descarcaNotaAdministratie, genereazaNotaAdministratie } from '../services/pdfNotaAdministratie'
 
@@ -51,6 +52,7 @@ export default function NotaAdministratie() {
   }, [spatiuId])
 
   const spatiiImobil = spatii.filter(s => s.imobilId === imobilId)
+  const loc = useLocatieAuto({ imobile, spatii, imobilId, setImobilId, spatiuId, setSpatiuId })
   const spatiu  = spatii.find(s => s.id === spatiuId)
   const imobil  = imobile.find(im => im.id === imobilId)
   const client  = clienti.find(c =>
@@ -91,7 +93,7 @@ export default function NotaAdministratie() {
         {/* Selector */}
         <div className="card" style={{ marginBottom: 16, padding: 16 }}>
           <div className="form-grid">
-            <div className="form-group">
+            <div className="form-group" style={{ display: loc.ascundeImobil ? 'none' : undefined }}>
               <label>Imobil</label>
               <select value={imobilId} onChange={e => { setImobilId(e.target.value); setSpatiuId('') }}>
                 <option value="">— Alege imobil —</option>
@@ -101,10 +103,12 @@ export default function NotaAdministratie() {
             {imobilId && (
               <div className="form-group">
                 <label>Spațiu</label>
-                <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
-                  <option value="">— Alege spațiu —</option>
-                  {spatiiImobil.map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}
-                </select>
+                {loc.ascundeSpatiu
+                  ? <div style={{ padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13, fontWeight: 500 }}>{imobile.find(im => im.id === imobilId)?.adresa ? `${imobile.find(im => im.id === imobilId).adresa} · ` : ''}{spatiiImobil[0]?.denumire}</div>
+                  : <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
+                    <option value="">— Alege spațiu —</option>
+                    {spatiiImobil.map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}
+                  </select>}
               </div>
             )}
             <div className="form-group">

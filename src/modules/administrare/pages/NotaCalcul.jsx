@@ -40,6 +40,8 @@ export default function NotaCalcul() {
     })
   }, [imobile])
 
+  useEffect(() => { if (spatii.length === 1 && spatiuId !== spatii[0].id) setSpatiuId(spatii[0].id) }, [spatii])
+
   // Load template when spatiu changes
   useEffect(() => {
     if (!spatiuId) {
@@ -160,7 +162,9 @@ export default function NotaCalcul() {
           <div className="form-grid">
             <div className="form-group full">
               <label>Selectează spațiu (persoană fizică) *</label>
-              <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
+              {spatii.length === 1
+                ? <div style={{ padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13, fontWeight: 500 }}>{spatii[0].denumire}</div>
+                : <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
                 <option value="">— Alege spațiu —</option>
                 {imobile.map(im => (
                   <optgroup key={im.id} label={im.nume}>
@@ -171,7 +175,7 @@ export default function NotaCalcul() {
                     ))}
                   </optgroup>
                 ))}
-              </select>
+              </select>}
             </div>
 
             {client && (

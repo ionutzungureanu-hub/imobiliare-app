@@ -11,13 +11,14 @@ import {
   getSpatii, getClienti, getImobile,
   getContoareSpatiu, saveContor, deleteContor,
   getCitiriContor, saveCitire, deleteCitire2,
-  getPreturiImobil, updateSpatiuMod, updateSpatiuConsumComunicat,
+  getPreturiImobil, updateSpatiuMod,
   getAllContoareCuCitiri
 } from '../../../shared/firebase/firestore'
 import { extractIndexFromImage, fileToBase64 } from '../services/ocrService'
 import { exportDateContoare, exportIstoricContor } from '../services/exportContoare'
 import { fmt } from '../../../shared/utils'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { useLocatieAuto } from '../../../shared/hooks/useLocatieAuto'
 
 const TODAY = new Date().toISOString().split('T')[0]
 
@@ -462,6 +463,7 @@ export default function Utilitati() {
 
   const spatiiImobil = allSpatii.filter(s => s.imobilId === imobilId)
   const imobilCurent = allImobile.find(im => im.id === imobilId)
+  const loc = useLocatieAuto({ imobile, spatii: allSpatii, imobilId, setImobilId, spatiuId, setSpatiuId })
 
   const loadContoare = useCallback(async () => {
     if (!spatiuId) return
@@ -532,7 +534,7 @@ export default function Utilitati() {
         {/* Selector */}
         <div className="card" style={{ marginBottom: 16, padding: 16 }}>
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
+            <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0, display: loc.ascundeImobil ? 'none' : undefined }}>
               <label>Imobil</label>
               <select value={imobilId} onChange={e => {
                 const newImobilId = e.target.value
@@ -550,13 +552,12 @@ export default function Utilitati() {
                 {imobile.map(im => <option key={im.id} value={im.id}>{im.nume}{im.unitar ? ' (unitar)' : ''}</option>)}
               </select>
             </div>
-            {imobilId && imobilCurent?.unitar ? (
+            {imobilId && (imobilCurent?.unitar || loc.ascundeSpatiu) ? (
               <div className="form-group" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
                 <label>Spațiu</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13 }}>
                   <i className="ti ti-lock" style={{ fontSize: 13, color: 'var(--blue)' }} />
-                  <span style={{ fontWeight: 500 }}>{spatiiImobil[0]?.denumire || imobilCurent.nume}</span>
-                  <span style={{ fontSize: 11, color: 'var(--slate)' }}>— selectat automat (imobil unitar)</span>
+                  <span style={{ fontWeight: 500 }}>{imobilCurent?.adresa ? `${imobilCurent.adresa} · ` : ''}{spatiiImobil[0]?.denumire || imobilCurent?.nume}</span>
                 </div>
               </div>
             ) : imobilId && (
@@ -577,11 +578,6 @@ export default function Utilitati() {
                     {m === 'nota' ? '🧮 Notă calcul' : '🧾 Facturare'}
                   </button>
                 ))}
-                <button onClick={() => updateSpatiuConsumComunicat(spatiuId, !spatiu.consumComunicat).then(loadContoare)}
-                  title="La acest spațiu administratorul blocului comunică consumul de apă; îl introduci direct, nu indexul"
-                  className={`btn btn-sm ${spatiu.consumComunicat ? 'btn-primary' : 'btn-ghost'}`} style={{ marginLeft: 8 }}>
-                  <i className="ti ti-droplet" /> Apă: consum comunicat de administrator
-                </button>
               </div>
             )}
           </div>

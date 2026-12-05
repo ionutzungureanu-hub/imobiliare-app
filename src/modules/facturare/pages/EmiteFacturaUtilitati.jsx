@@ -28,6 +28,8 @@ export default function EmiteFacturaUtilitati() {
     })
   }, [])
 
+  useEffect(() => { if (spatii.length === 1 && spatiuId !== spatii[0].id) setSpatiuId(spatii[0].id) }, [spatii])
+
   // Când se schimbă spațiul — încarcă contoarele și ultima citire
   useEffect(() => {
     if (!spatiuId) { setLinii([]); return }
@@ -121,7 +123,9 @@ export default function EmiteFacturaUtilitati() {
           <div className="form-grid">
             <div className="form-group full">
               <label>Selectează spațiu *</label>
-              <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
+              {spatii.length === 1
+                ? <div style={{ padding: '9px 12px', background: 'var(--blue-light)', borderRadius: 8, border: '1px solid var(--blue-mid)', fontSize: 13, fontWeight: 500 }}>{spatii[0].denumire}</div>
+                : <select value={spatiuId} onChange={e => setSpatiuId(e.target.value)}>
                 <option value="">— Alege spațiu —</option>
                 {imobile.map(im => (
                   <optgroup key={im.id} label={im.nume}>
@@ -130,7 +134,7 @@ export default function EmiteFacturaUtilitati() {
                     ))}
                   </optgroup>
                 ))}
-              </select>
+              </select>}
             </div>
             {client && (
               <>
