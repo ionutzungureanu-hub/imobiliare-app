@@ -6,7 +6,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { auth, storage } from '../../../shared/firebase/config'
-import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas, getClienti, getFiseLuna, getContoareSpatiu, getCitiriSpatiu2 } from '../../../shared/firebase/firestore'
+import { getFacturiUtilitati, getFisa, saveFisa, idFisa, getConfigFisa, saveConfigFisa, getFiseSpatiu, getConfigCartonas, getClienti, getFiseLuna, getContoareSpatiu, getCitiriSpatiu2, getRegistru, getEntitatiEmitente } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail } from '../services/cartonas'
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas, cantitatePret } from '../services/fisaCalcul'
@@ -53,6 +53,21 @@ const calculeazaCitire = (r) => {
   return { consum, consumKwh: kwh, suma, cpVechi: vechi, cpNou: nou }
 }
 
+// Prețul unitar din ultima factură a imobilului pentru tipul respectiv (nu contează spațiul căruia i-a fost atribuită factura).
+// Preferă prețul final cu TVA din factură; dacă lipsește, preț mediu = total ÷ consum.
+const pretUltimaFactura = (facturi, imobilId, t) => {
+  const ale = facturi.filter((f) => f.imobilId === imobilId && f.tipServiciu === t && !esteCorectie(f))
+    .sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || '')))
+  const cuPret = ale.find((f) => f.pretFinalCuTva != null)
+  if (cuPret) return { pret: Number(cuPret.pretFinalCuTva), unitPret: cuPret.unitatePret || '', pcs: cuPret.pcs ?? null, furnizor: cuPret.furnizor || '', data: cuPret.dataEmitere || '', mediu: false }
+  for (const f of ale) {
+    const total = Number(f.totalCuTva) || 0
+    if (t === 'energie' && Number(f.consum) > 0 && total > 0) return { pret: Math.round((total / Number(f.consum)) * 10000) / 10000, unitPret: 'lei/kWh', pcs: null, furnizor: f.furnizor || '', data: f.dataEmitere || '', mediu: true }
+    if (t === 'gaz' && Number(f.consumKwh) > 0 && f.pcs != null && total > 0) return { pret: Math.round((total / Number(f.consumKwh)) * 10000) / 10000, unitPret: 'lei/kWh', pcs: f.pcs, furnizor: f.furnizor || '', data: f.dataEmitere || '', mediu: true }
+  }
+  return null
+}
+
 // Rânduri din indexurile validate (energie, gaz): prețul = ultima factură a tipului, consumul = diferența dintre indexuri
 const randuriDinCitiri = ({ contoare, citiri, facturi, imobilId, spatiuId, luna, anterior, existente }) => {
   const lim = sfarsitLunaUrmatoare(luna)
@@ -66,13 +81,11 @@ const randuriDinCitiri = ({ contoare, citiri, facturi, imobilId, spatiuId, luna,
     if (!cit) continue
     const vechi = anterior[`c:${c.id}`]?.nou ?? anterior[t]?.nou ?? cit.indexPrecedent ?? null
     if (vechi != null && Number(cit.index) === Number(vechi)) continue   // deja calculat într-o fișă trimisă
-    const fp = facturi
-      .filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && f.tipServiciu === t && !esteCorectie(f) && f.pretFinalCuTva != null)
-      .sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || '')))[0]
+    const fp = pretUltimaFactura(facturi, imobilId, t)
     const r = {
       id: `c_${c.id}`.slice(0, 60), tip: 'citire', contorId: c.id, tipServiciu: t, denumire: ETICHETE[t], furnizor: fp?.furnizor || '', perioada: '',
-      unitate: c.um || fp?.unitateConsum || '', idxV: vechi, idxN: Number(cit.index),
-      pret: fp?.pretFinalCuTva ?? null, unitPret: fp?.unitatePret || '', pcs: fp?.pcs ?? null, pretData: fp?.dataEmitere || '', citireData: cit.data || '',
+      unitate: c.um || '', idxV: vechi, idxN: Number(cit.index),
+      pret: fp?.pret ?? null, unitPret: fp?.unitPret || '', pcs: fp?.pcs ?? null, pretData: fp?.data || '', pretMediu: !!fp?.mediu, citireData: cit.data || '',
     }
     out.push({ ...r, ...calculeazaCitire(r) })
   }
@@ -102,6 +115,8 @@ export default function FisaLunii() {
   const [setari, setSetari] = useState(false)
   const [clienti, setClienti] = useState([])
   const [contoareSp, setContoareSp] = useState([])
+  const [contracte, setContracte] = useState([])
+  const [entitati, setEntitati] = useState([])
   const [citiriSp, setCitiriSp] = useState([])
   const [fiseLuna, setFiseLuna] = useState([])   // situația lunii pe imobil
 
@@ -111,6 +126,7 @@ export default function FisaLunii() {
   useEffect(() => { if (spatiuId && !spatiiImobil.some((s) => s.id === spatiuId)) setSpatiuId(spatiiImobil.length === 1 ? spatiiImobil[0].id : '') }, [spatiiImobil])
   useEffect(() => { try { localStorage.setItem('fisa_sel', JSON.stringify({ imobilId, spatiuId })) } catch { /* ignorat */ } }, [imobilId, spatiuId])
   useEffect(() => { getClienti().then(setClienti).catch(() => {}) }, [])
+  useEffect(() => { getEntitatiEmitente().then(setEntitati).catch(() => {}) }, [])
   useEffect(() => { getConfigCartonas().then((c) => setCfgCarton(c)).catch(() => {}) }, [])
   useEffect(() => { getConfigFisa().then((c) => c && setCfg((x) => ({ ...x, ...c }))).catch(() => {}) }, [])
 
@@ -139,9 +155,9 @@ export default function FisaLunii() {
     ;(async () => {
       setIncarc(true); setPdf(null); setCarton(null); setMurdar(false)
       try {
-        const [fact, existenta, fiseSp, ct, ci] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna), getFiseSpatiu(imobilId, spatiuId).catch(() => []), getContoareSpatiu(spatiuId).catch(() => []), getCitiriSpatiu2(spatiuId).catch(() => [])])
+        const [fact, existenta, fiseSp, ct, ci, reg] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna), getFiseSpatiu(imobilId, spatiuId).catch(() => []), getContoareSpatiu(spatiuId).catch(() => []), getCitiriSpatiu2(spatiuId).catch(() => []), Promise.all([getRegistru('comercial'), getRegistru('rezidential')]).then((l) => l.flat()).catch(() => [])])
         if (anulat) return
-        setFacturi(fact); setContoareSp(ct); setCitiriSp(ci)
+        setFacturi(fact); setContoareSp(ct); setCitiriSp(ci); setContracte(reg.filter((r) => r.spatiuId === spatiuId))
         // index vechi = indexul nou din ultima fișă TRIMISĂ (oricâte luni în urmă), per tip de utilitate
         const ant = {}
         fiseSp.filter((x) => x.stare === 'trimisa' && String(x.luna) < luna).sort((a, b) => String(b.luna).localeCompare(String(a.luna)))
@@ -152,7 +168,21 @@ export default function FisaLunii() {
             if (!ant[t]) ant[t] = { nou: r.cpNou, luna: x.luna }
           }))
         setAnterior(ant)
-        if (existenta) { setFisa(existenta); setIncarc(false); return }
+        if (existenta) {
+          // fișă în lucru: rândurile din indexuri fără preț primesc prețul din ultima factură
+          let schimbat = false
+          const rr = (existenta.randuri || []).map((r) => {
+            if (existenta.stare === 'trimisa' || r.tip !== 'citire' || r.pret != null) return r
+            const fp = pretUltimaFactura(fact, imobilId, r.tipServiciu)
+            if (!fp) return r
+            schimbat = true
+            const n = { ...r, pret: fp.pret, unitPret: fp.unitPret, pcs: fp.pcs, furnizor: fp.furnizor, pretData: fp.data, pretMediu: fp.mediu }
+            return { ...n, ...calculeazaCitire(n) }
+          })
+          setFisa({ ...existenta, randuri: rr }); setIncarc(false)
+          if (schimbat) setMurdar(true)
+          return
+        }
         const de = adaugaZile(`${luna}-01`, -10), pana = adaugaZile(`${luna}-28`, 13)
         const ale = fact.filter((f) => f.imobilId === imobilId && (f.spatiuId === spatiuId || !f.spatiuId) && !esteCorectie(f))
         // energie/gaz: ultima factură din jurul lunii; internet/telefonie: toate facturile emise în luna aleasă, însumate pe furnizor
@@ -185,6 +215,13 @@ export default function FisaLunii() {
   }, [imobilId, luna, fisa?.stare, fisa?.total])
 
   const randuri = fisa?.randuri || []
+  const contracteActive = useMemo(() => contracte.filter((r) =>
+    r.activManual !== false && (!r.dataStart || r.dataStart <= `${luna}-31`) && (!r.dataFinal || r.dataFinal >= `${luna}-01`)), [contracte, luna])
+  const chiriasNume = useMemo(() => {
+    const dinSpatiu = (spatiu?.clienti || []).filter((c) => c.activ !== false).map((c) => clienti.find((x) => x.id === c.clientId)?.nume).filter(Boolean)
+    if (dinSpatiu.length) return dinSpatiu.join(', ')
+    return contracteActive.map((r) => r.nume).filter(Boolean).join(', ')
+  }, [spatiu, clienti, contracteActive])
   const total = randuri.reduce((s, r) => s + nrDin(r.suma), 0)
   const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null); setCarton(null) }
   const setRand = (id, patch) => modifica({ randuri: randuri.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
@@ -203,6 +240,17 @@ export default function FisaLunii() {
     toast(`Adăugat din indexuri: ${noi.map((r) => r.denumire).join(', ')}.`)
   }
   const editeazaCitire = (r, patch) => setRand(r.id, { ...patch, ...calculeazaCitire({ ...r, ...patch }) })
+  const adaugaChirie = (c) => {
+    const ent = entitati.find((e) => e.nume === c.entitate)
+    const baza = String(c.moneda || 'RON') === 'RON' ? Number(c.chirie) || 0 : null
+    const tvaProc = c.registru === 'comercial' ? (c.tva !== '' && c.tva != null ? Number(c.tva) : (ent?.tva ?? 21)) : 0
+    const tva = baza != null ? rot2(baza * tvaProc / 100) : null
+    modifica({ randuri: [{
+      id: `ch_${c.id}`.slice(0, 60), tip: 'chirie', tipServiciu: 'altul', contractId: c.id, contractNr: c.numar || '',
+      denumire: `Chirie luna ${numeLuna(luna)} conform contract nr. ${c.numar || '—'}`, furnizor: '',
+      baza, tvaProc, moneda: c.moneda || 'RON', suma: baza != null ? rot2(baza + tva) : '',
+    }, ...randuri] })
+  }
   const adaugaFactura = (f) => modifica({ randuri: [...randuri, dinFactura(f)] })
   const dejaInFisa = (f) => randuri.some((r) => r.facturaId === f.id)
 
@@ -221,7 +269,7 @@ export default function FisaLunii() {
   }
 
   const salveaza = async (extra = {}) => {
-    const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, tipClient, stare: fisa.stare || 'draft', ...extra }
+    const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, tipClient, chiriasNume, stare: fisa.stare || 'draft', ...extra }
     if (fisa.trimisaLa && !('trimisaLa' in extra)) date.trimisaLa = fisa.trimisaLa
     await saveFisa(date)
     setFisa((f) => ({ ...f, ...extra, nou: false })); setMurdar(false)
@@ -284,7 +332,7 @@ export default function FisaLunii() {
         const t = detaliiRand(r, facturi).tip
         return { ...r, detalii: liniiDetaliu(r, facturi, setareCartonas(cfgCarton, spatiuId, t), anterior[t]?.nou ?? null) }
       })
-      const date = dateCartonas({ adresa: imobil?.adresa || imobil?.nume || '', spatiu: spatiu?.denumire || '', luna: numeLuna(luna), randuri: randuriC, total, linkuri: d.linkuri || {}, facturi })
+      const date = dateCartonas({ adresa: imobil?.adresa || imobil?.nume || '', spatiu: spatiu?.denumire || '', chirias: chiriasNume, luna: numeLuna(luna), randuri: randuriC, total, linkuri: d.linkuri || {}, facturi })
       const blob = await deseneazaPng(date, '/logo-rentis.png')
       setCarton({
         file: new File([blob], `Cartonas-${idCurat((spatiu?.denumire || 'spatiu').replace(/\s+/g, '-'))}-${luna}.png`, { type: 'image/png' }),
@@ -351,6 +399,11 @@ export default function FisaLunii() {
           )}
         </div>
 
+        {spatiuId && chiriasNume && (
+          <div style={{ fontSize: 13, color: '#555', margin: '-4px 2px 12px' }}>
+            Chiriaș: <strong>{chiriasNume}</strong> · {pj ? 'Firmă' : 'Persoană fizică'}
+          </div>
+        )}
         {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege locația.</p></div>}
         {spatiuId && incarc && <div className="empty"><p>Se încarcă…</p></div>}
 
@@ -410,8 +463,15 @@ export default function FisaLunii() {
                             {r.consum != null && r.pret != null
                               ? `${Number(r.consum).toLocaleString('ro-RO', { maximumFractionDigits: 3 })} ${r.unitate || ''}${r.consumKwh != null ? ` (${Number(r.consumKwh).toLocaleString('ro-RO', { maximumFractionDigits: 2 })} kWh)` : ''} × ${Number(r.pret).toLocaleString('ro-RO', { maximumFractionDigits: 4 })} ${r.unitPret || 'lei/unitate'}`
                               : r.idxV == null || r.idxV === '' ? 'Completează indexul vechi.' : r.pret == null ? 'Nu am găsit preț într-o factură a acestui tip: completează suma manual.' : 'Indexul nou e mai mic decât cel vechi.'}
-                            {r.pret != null && <span style={{ color: '#777' }}> · preț din factura {r.furnizor ? `${r.furnizor} ` : ''}din {zi(r.pretData)}</span>}
+                            {r.pret != null && <span style={{ color: '#777' }}> · {r.pretMediu ? 'preț mediu (total ÷ consum)' : 'preț'} din factura {r.furnizor ? `${r.furnizor} ` : ''}din {zi(r.pretData)}</span>}
                           </div>
+                        </div>
+                      )}
+                      {r.tip === 'chirie' && (
+                        <div style={{ fontSize: 12, color: r.baza != null ? '#777' : '#a15c00', marginTop: 4 }}>
+                          {r.baza != null
+                            ? `Chirie ${lei(r.baza)} lei${r.tvaProc ? ` + TVA ${r.tvaProc}%` : ''}`
+                            : `Contractul e în ${r.moneda}: introdu suma în lei.`}
                         </div>
                       )}
                       {r.tip === 'asociatie' && (
@@ -461,6 +521,9 @@ export default function FisaLunii() {
 
             {editabil && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {contracteActive.filter((c) => !randuri.some((r) => r.contractId === c.id)).map((c) => (
+                  <button key={c.id} className="btn btn-ghost btn-sm" onClick={() => adaugaChirie(c)}>+ Chirie{contracteActive.length > 1 ? ` (${c.numar || c.nume})` : ''}</button>
+                ))}
                 <button className="btn btn-ghost btn-sm" onClick={adaugaDinIndexuri}>+ Din indexuri validate</button>
                 {!pj && !randuri.some((r) => r.tip === 'asociatie') && <button className="btn btn-ghost btn-sm" onClick={adaugaAsociatie}>+ Cheltuieli asociație</button>}
                 <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Internet')}>+ Internet</button>

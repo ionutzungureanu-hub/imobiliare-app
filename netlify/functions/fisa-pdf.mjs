@@ -64,7 +64,7 @@ export const handler = async (event) => {
     const total = randuri.reduce((s, r) => s + r.suma, 0)
     const { bytes, avertismente: av2 } = await construiestePdf({
       titlu: `Utilități – ${spatiu.exists ? spatiu.data().denumire : 'spațiu'}`,
-      subtitlu: `${numeLuna(fisa.luna)}${imobil.exists ? ' · ' + imobil.data().nume : ''}`,
+      subtitlu: `${numeLuna(fisa.luna)}${imobil.exists ? ' · ' + imobil.data().nume : ''}${fisa.chiriasNume ? ' · Chiriaș: ' + fisa.chiriasNume : ''}`,
       randuri, total, termen: fisa.termen || null, observatii: fisa.observatii || '',
     }, pdfuri)
     if (bytes.length > MAX_BYTES) return json(413, { error: 'PDF-ul final e prea mare (peste 4 MB). Scoate o factură sau folosește PDF-uri mai mici.' })
