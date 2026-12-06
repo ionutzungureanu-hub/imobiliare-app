@@ -406,54 +406,114 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
 
 // ── alege documente din Arhivă ca atașamente ───────────────────────────
 const ETICHETE = { client: 'Client', imobil: 'Imobil', entitate: 'Firmă', furnizor: 'Furnizor', manager: 'Manager' }
+const ORDINE = ['client', 'imobil', 'entitate', 'furnizor', 'manager']
 function PickerArhiva({ onClose, onAdauga, toast }) {
   const { isAdmin } = useAuth()
   const [docs, setDocs] = useState([])
   const [incarc, setIncarc] = useState(true)
   const [cauta, setCauta] = useState('')
-  const [tip, setTip] = useState('')
+  const [cat, setCat] = useState(null)       // categoria deschisă
+  const [ent, setEnt] = useState(null)       // entitatea deschisă ({ id, nume })
   const [alese, setAlese] = useState([])
   useEffect(() => {
     (async () => {
       try {
+        // Aceleași documente ca în Arhivă, în limita accesului fiecăruia (imobile · firme cu acces · furnizori)
         const m = new Map()
         const adauga = (l) => l.forEach(d => m.set(d.id, d))
         adauga(await getDocumente())
-        if (!isAdmin) { // firmele și furnizorii nu au imobil: se citesc separat
-          const ent = await getEntitatiEmitente().catch(() => [])
-          const rez = await Promise.all([...ent.map(e => getDocumenteEntitate(e.id).catch(() => [])), getDocumenteFurnizoriToate().catch(() => [])])
+        if (!isAdmin) {
+          const firme = await getEntitatiEmitente().catch(() => [])
+          const rez = await Promise.all([...firme.map(e => getDocumenteEntitate(e.id).catch(() => [])), getDocumenteFurnizoriToate().catch(() => [])])
           rez.forEach(adauga)
         }
-        setDocs([...m.values()].filter(d => d.url).sort((a, b) => String(a.nume).localeCompare(String(b.nume))))
+        const l = [...m.values()].filter(d => d.url).sort((a, b) => String(a.nume).localeCompare(String(b.nume)))
+        setDocs(l)
+        const tipuri = ORDINE.filter(t => l.some(d => d.entityType === t))
+        if (tipuri.length === 1) setCat(tipuri[0])
       } catch (e) { toast(mesajEroare(e, 'Încărcare arhivă'), 'error') }
       setIncarc(false)
     })()
   }, [])
   const q = cauta.trim().toLowerCase()
-  const lista = docs.filter(d => (!tip || d.entityType === tip) && (!q || [d.nume, d.entityNume, d.tip, d.an].join(' ').toLowerCase().includes(q)))
-  const tipuri = [...new Set(docs.map(d => d.entityType))]
+  const categorii = ORDINE.filter(t => docs.some(d => d.entityType === t))
+  const entitati = useMemo(() => {
+    const g = new Map()
+    docs.filter(d => d.entityType === cat).forEach(d => { const e = g.get(d.entityId) || g.set(d.entityId, { id: d.entityId, nume: d.entityNume || '—', n: 0 }).get(d.entityId); e.n++ })
+    return [...g.values()].sort((a, b) => String(a.nume).localeCompare(String(b.nume)))
+  }, [docs, cat])
   const comuta = (d) => setAlese(a => a.some(x => x.id === d.id) ? a.filter(x => x.id !== d.id) : [...a, d])
+  const esteAles = (d) => alese.some(x => x.id === d.id)
+  const total = alese.reduce((t, d) => t + (d.marime || 0), 0)
+
+  const rand = (d, arataEntitate = false) => (
+    <label key={d.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: esteAles(d) ? 'var(--blue-light, #E4E8F2)' : '#fff' }}>
+      <input type="checkbox" checked={esteAles(d)} onChange={() => comuta(d)} style={{ width: 17, height: 17 }} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--blue)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.nume}</span>
+        <span style={{ display: 'block', fontSize: 12, color: 'var(--slate)' }}>
+          {arataEntitate && `${ETICHETE[d.entityType] || d.entityType}: ${d.entityNume || '—'} · `}{d.tip && d.tip !== d.nume ? d.tip : 'Document'}{d.an ? ` · ${d.an}` : ''}{d.marime ? ` · ${marime(d.marime)}` : ''}
+        </span>
+      </span>
+    </label>
+  )
+  const lista = (children) => <div style={{ maxHeight: '44vh', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>{children}</div>
+
+  let corp
+  if (incarc) corp = <p style={{ color: 'var(--slate)' }}>Se încarcă…</p>
+  else if (!docs.length) corp = <p style={{ color: 'var(--slate)' }}>Nu ai documente în Arhivă la care ai acces.</p>
+  else if (q) { // căutare rapidă în toate documentele la care ai acces
+    const l = docs.filter(d => [d.nume, d.entityNume, d.tip, d.an].join(' ').toLowerCase().includes(q))
+    corp = lista(l.length ? l.map(d => rand(d, true)) : <p style={{ padding: 14, color: 'var(--slate)' }}>Niciun document.</p>)
+  } else if (!cat) {
+    corp = (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+        {categorii.map(t => (
+          <button key={t} className="btn btn-ghost" onClick={() => setCat(t)} style={{ justifyContent: 'space-between' }}>
+            <span>{ETICHETE[t] || t}</span><small style={{ color: 'var(--slate)' }}>{docs.filter(d => d.entityType === t).length}</small>
+          </button>
+        ))}
+      </div>
+    )
+  } else if (!ent) {
+    corp = (
+      <>
+        {categorii.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setCat(null)} style={{ marginBottom: 8 }}><i className="ti ti-arrow-left" /> {ETICHETE[cat]}</button>}
+        {lista(entitati.map(e => (
+          <button key={e.id} onClick={() => setEnt(e)} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', border: 'none', borderBottom: '1px solid var(--border)', background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
+            <span style={{ color: 'var(--blue)', fontWeight: 600 }}>{e.nume}</span>
+            <span style={{ color: 'var(--slate)', fontSize: 12 }}>{e.n} {e.n === 1 ? 'document' : 'documente'} <i className="ti ti-chevron-right" /></span>
+          </button>
+        )))}
+      </>
+    )
+  } else {
+    const l = docs.filter(d => d.entityType === cat && d.entityId === ent.id)
+    const grupe = new Map()
+    l.forEach(d => { const k = d.tip && d.tip !== d.nume ? d.tip : 'Alte documente'; (grupe.get(k) || grupe.set(k, []).get(k)).push(d) })
+    corp = (
+      <>
+        <button className="btn btn-ghost btn-sm" onClick={() => setEnt(null)} style={{ marginBottom: 8 }}><i className="ti ti-arrow-left" /> {ETICHETE[cat]} · <b>{ent.nume}</b></button>
+        {lista([...grupe.entries()].map(([tip, ld]) => (
+          <div key={tip}>
+            <div style={{ padding: '6px 12px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: .4, color: 'var(--slate)', background: 'var(--bg, #F5F3EE)' }}>{tip}</div>
+            {ld.sort((a, b) => Number(b.an || 0) - Number(a.an || 0)).map(d => rand(d))}
+          </div>
+        )))}
+      </>
+    )
+  }
+
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal-box">
         <div className="modal-head"><h3>Atașează din Arhivă</h3><button className="modal-close" onClick={onClose}><i className="ti ti-x" /></button></div>
         <div className="modal-body">
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder="Caută după document, client, imobil, an…" style={{ flex: 1 }} />
-            <select value={tip} onChange={e => setTip(e.target.value)}><option value="">Toate</option>{tipuri.map(t => <option key={t} value={t}>{ETICHETE[t] || t}</option>)}</select>
+          <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder="Caută rapid după document, client, imobil, an…" style={{ width: '100%', marginBottom: 10 }} />
+          {corp}
+          <div style={{ fontSize: 12, color: 'var(--slate)', marginTop: 8 }}>
+            {alese.length ? <>Alese: <b>{alese.length}</b>{total ? ` · ${marime(total)}` : ''} · </> : ''}Maximum 3 MB în total pe mesaj. Vezi doar documentele la care ai acces.
           </div>
-          <div style={{ maxHeight: '48vh', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
-            {incarc ? <p style={{ padding: 14, color: 'var(--slate)' }}>Se încarcă…</p> : lista.length === 0 ? <p style={{ padding: 14, color: 'var(--slate)' }}>Niciun document.</p> : lista.map(d => (
-              <label key={d.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: alese.some(x => x.id === d.id) ? 'var(--blue-light, #E4E8F2)' : '#fff' }}>
-                <input type="checkbox" checked={alese.some(x => x.id === d.id)} onChange={() => comuta(d)} style={{ width: 17, height: 17 }} />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--blue)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.nume}</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--slate)' }}>{ETICHETE[d.entityType] || d.entityType}: {d.entityNume || '—'}{d.tip && d.tip !== d.nume ? ` · ${d.tip}` : ''}{d.an ? ` · ${d.an}` : ''}{d.marime ? ` · ${marime(d.marime)}` : ''}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--slate)', marginTop: 6 }}>Maximum 3 MB în total pe mesaj.</div>
         </div>
         <div className="modal-footer">
           <button className="btn btn-ghost" onClick={onClose}>Anulează</button>
