@@ -3,7 +3,7 @@ import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
-import { getLocuriConsum, addLocConsum, updateLocConsum, deleteLocConsum } from '../../../shared/firebase/firestore'
+import { getLocuriConsum, addLocConsum, updateLocConsum, deleteLocConsum, getEntitatiEmitente } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { LOCURI_SEED } from '../data/locuriSeed'
 
@@ -15,7 +15,7 @@ export const CATEGORII = [
   { k: 'telefonie', et: 'Telefonie',         ic: 'ti-phone' },
 ]
 const FURNIZORI = ['PPC', 'Engie', 'Premier Energy', 'Nova Power & Gas', 'Hidroelectrica', 'Digi', 'Vodafone', 'E.ON']
-const gol = (imobilId = '') => ({ imobilId, spatiuId: '', categorie: 'energie', furnizor: '', codLocConsum: '', pod: '', codClient: '', nrContract: '', titular: '', adresa: '', observatii: '', activ: true })
+const gol = (imobilId = '') => ({ imobilId, spatiuId: '', categorie: 'energie', furnizor: '', codLocConsum: '', pod: '', codClient: '', nrContract: '', titular: '', adresa: '', observatii: '', platitorId: '', platitorNume: '', card: '', activ: true })
 
 export default function LocuriConsum() {
   const toast = useToast()
@@ -27,6 +27,8 @@ export default function LocuriConsum() {
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
   const [imp, setImp] = useState(null) // rânduri import rapid
+  const [firme, setFirme] = useState([])
+  useEffect(() => { getEntitatiEmitente().then(setFirme).catch(() => {}) }, [])
 
   const incarca = async () => { try { setLocuri(await getLocuriConsum()) } catch (e) { toast(mesajEroare(e, 'Încărcare locuri de consum'), 'error') } }
   useEffect(() => { if (imobile.length || isAdmin) incarca() }, [imobile.length])
@@ -190,6 +192,10 @@ export default function LocuriConsum() {
                 <div className="form-group"><label>Cod client</label><input value={form.codClient} onChange={set('codClient')} /></div>
                 <div className="form-group"><label>Titular</label><input value={form.titular} onChange={set('titular')} placeholder="persoană sau firmă" /></div>
                 <div className="form-group"><label>Nr. contract</label><input value={form.nrContract} onChange={set('nrContract')} /></div>
+                <div className="form-group"><label>Plătește cu (firmă / PJ)</label>
+                  <select value={form.platitorId || ''} onChange={e => setForm(f => ({ ...f, platitorId: e.target.value, platitorNume: firme.find(x => x.id === e.target.value)?.nume || '' }))}>
+                    <option value="">— nespecificat —</option>{firme.map(x => <option key={x.id} value={x.id}>{x.nume}</option>)}</select></div>
+                <div className="form-group"><label>Card (etichetă)</label><input value={form.card || ''} onChange={set('card')} placeholder="ex. Revolut …1234" /></div>
                 <div className="form-group full"><label>Adresă loc de consum</label><input value={form.adresa} onChange={set('adresa')} /></div>
                 <div className="form-group full"><label>Observații</label><input value={form.observatii} onChange={set('observatii')} /></div>
                 <div className="form-group"><label><input type="checkbox" checked={form.activ !== false} onChange={e => setForm(f => ({ ...f, activ: e.target.checked }))} /> Activ</label></div>
