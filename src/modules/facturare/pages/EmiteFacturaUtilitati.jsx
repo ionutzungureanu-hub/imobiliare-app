@@ -101,7 +101,7 @@ export default function EmiteFacturaUtilitati() {
       })
       toast(`Factură utilități ${nrFactura} trimisă!`)
       setTimeout(() => navigate('/emise'), 1200)
-    } catch { toast('Eroare la trimitere. Verifică EmailJS.', 'error') }
+    } catch (e) { toast(e.message || 'Eroare la trimitere.', 'error') }
     finally { setSending(false) }
   }
 

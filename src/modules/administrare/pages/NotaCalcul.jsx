@@ -145,7 +145,7 @@ export default function NotaCalcul() {
       setModalEmail(false)
       doc.save(`Nota_Calcul_${nr}.pdf`)
     } catch (err) {
-      toast('Eroare la trimitere. Verifică EmailJS.', 'error')
+      toast(err.message || 'Eroare la trimitere.', 'error')
     } finally { setSending(false) }
   }
 

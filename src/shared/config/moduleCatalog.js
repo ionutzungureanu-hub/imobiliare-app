@@ -36,7 +36,7 @@ export const MODULE = [
   { key: 'config',      to: '/config',             paths: ['/config'], icon: 'ti-settings', label: 'Configurare și meniu', section: 'Administrare', adminOnly: true, fix: true, def: { d: true, m: false, h: true } },
   { key: 'meniu',       to: '/meniu',              paths: ['/meniu'], icon: 'ti-layout-sidebar', label: 'Administrare meniu', section: 'Administrare', adminOnly: true, inMeniu: false, fix: true, def: { d: true, m: false, h: false } },
   { key: 'cartonas',    to: '/cartonas',           paths: ['/cartonas'], icon: 'ti-id-badge-2', label: 'Cartonaș consumuri', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
-  { key: 'facturi_test', to: '/facturi-test', paths: ['/facturi-test'], icon: 'ti-file-search', label: 'Test extragere facturi', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
+  { key: 'facturi_test', to: '/facturi-test', paths: ['/facturi-test'], icon: 'ti-file-search', label: 'Test extragere facturi', section: 'Administrare', adminOnly: true, def: { d: false, m: false, h: false } },
   { key: 'audit',      to: '/audit',             paths: ['/audit'], icon: 'ti-history', label: 'Istoric și verificare', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
 ]
 
