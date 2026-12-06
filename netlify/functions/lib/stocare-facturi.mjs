@@ -34,3 +34,17 @@ export async function urlPdf(bucket, path) {
   const [url] = await getStorage().bucket(bucket).file(path).getSignedUrl({ action: 'read', expires: Date.now() + 5 * 60 * 1000 })
   return url
 }
+
+// Fișier oarecare (atașamente ale mesajelor din Comunicare). Folderul `mesaje_email/` este blocat pentru clienți în storage.rules.
+export async function salveazaFisier(path, buf, contentType) {
+  let ultima = null
+  for (const nume of candidate(bucketBun)) {
+    try {
+      await getStorage().bucket(nume).file(path).save(buf, { contentType: contentType || 'application/octet-stream', resumable: false })
+      bucketBun = nume
+      return { bucket: nume, path }
+    } catch (e) { ultima = e }
+  }
+  console.error('salveazaFisier:', ultima?.message)
+  return null
+}

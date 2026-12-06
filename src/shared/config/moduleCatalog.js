@@ -1,9 +1,9 @@
 // Catalogul modulelor aplicației: o singură sursă pentru meniul desktop, meniul mobil, bara de jos,
 // cartonașele din Dashboard, căutarea globală și blocarea paginilor ascunse.
 // d = vizibil pe desktop · m = vizibil pe mobil · h = apare pe pagina Acasă (cartonașe)
-// badge = 'indexuri' | 'cereri' (număr afișat lângă link)
+// badge = 'indexuri' | 'cereri' | 'comunicare' (număr afișat lângă link)
 // fix = nu poate fi ascuns · adminOnly = doar administratorul general · inMeniu:false = nu apare ca link în meniu
-export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Rapoarte', 'Arhivă documente', 'Administrare']
+export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Comunicare', 'Rapoarte', 'Arhivă documente', 'Administrare']
 
 export const MODULE = [
   { key: 'dashboard',   to: '/dashboard',          paths: ['/dashboard'], icon: 'ti-layout-dashboard', label: 'Dashboard', scurt: 'Acasă', section: 'Acasă', fix: true, def: { d: true, m: true, h: true } },
@@ -23,6 +23,8 @@ export const MODULE = [
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-plug-connected', label: 'Furnizori', section: 'Furnizori', def: { d: true, m: false, h: false } },
   { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Furnizori', def: { d: true, m: false, h: false } },
 
+  { key: 'comunicare', to: '/comunicare', paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Comunicare', badge: 'comunicare', def: { d: true, m: true, h: false } },
+
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
   { key: 'rapoarte',    to: '/rapoarte',           paths: ['/rapoarte'], icon: 'ti-chart-bar', label: 'Rapoarte', section: 'Rapoarte', def: { d: true, m: false, h: true } },
   { key: 'firme',      to: '/firme',             paths: ['/firme'], icon: 'ti-building-bank', label: 'Registru firme', scurt: 'Firme', section: 'Administrare', inMeniu: false, def: { d: true, m: false, h: false } },
@@ -30,6 +32,7 @@ export const MODULE = [
   { key: 'utilizatori', to: '/utilizatori',        paths: ['/utilizatori'], icon: 'ti-user-cog', label: 'Utilizatori și acces', section: 'Administrare', adminOnly: true, fix: true, def: { d: true, m: false, h: true } },
   { key: 'acces',       to: '/acces',              paths: ['/acces'], icon: 'ti-key', label: 'Acces imobile', section: 'Administrare', adminOnly: true, inMeniu: false, fix: true, def: { d: true, m: false, h: false } },
   { key: 'entitati',   to: '/entitati',           paths: ['/entitati'], icon: 'ti-building-bank', label: 'Firmele mele (emitente)', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
+  { key: 'casute',     to: '/adrese-email',       paths: ['/adrese-email'], icon: 'ti-mail-cog', label: 'Adrese e-mail', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
   { key: 'config',      to: '/config',             paths: ['/config'], icon: 'ti-settings', label: 'Configurare și meniu', section: 'Administrare', adminOnly: true, fix: true, def: { d: true, m: false, h: true } },
   { key: 'meniu',       to: '/meniu',              paths: ['/meniu'], icon: 'ti-layout-sidebar', label: 'Administrare meniu', section: 'Administrare', adminOnly: true, inMeniu: false, fix: true, def: { d: true, m: false, h: false } },
   { key: 'cartonas',    to: '/cartonas',           paths: ['/cartonas'], icon: 'ti-id-badge-2', label: 'Cartonaș consumuri', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
