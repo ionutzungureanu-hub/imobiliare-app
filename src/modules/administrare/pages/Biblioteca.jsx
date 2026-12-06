@@ -1,6 +1,7 @@
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { useEffect, useState, useRef } from 'react'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
@@ -273,18 +274,7 @@ export default function Biblioteca() {
 
       <div className="content">
         {/* Tab-uri */}
-        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
-          {TAB_ITEMS.map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)} style={{
-              padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
-              cursor: 'pointer', borderBottom: `2px solid ${tab === t.key ? 'var(--blue)' : 'transparent'}`,
-              color: tab === t.key ? 'var(--blue)' : 'var(--slate)', marginBottom: -1,
-              display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit'
-            }}>
-              <i className={`ti ${t.icon}`} /> {t.label}
-            </button>
-          ))}
-        </div>
+        <Taburi activ={tab} onSchimba={setTab} taburi={TAB_ITEMS} />
 
         {tab === 'firme' ? <FirmeDocumente incorporat /> : loading ? (
           <SceletTabel />

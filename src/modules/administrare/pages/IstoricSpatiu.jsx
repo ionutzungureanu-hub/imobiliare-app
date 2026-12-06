@@ -2,6 +2,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import {
   getSpatii, getImobile, getClienti, getContoare, getCitiri,
@@ -95,22 +96,11 @@ export default function IstoricSpatiu() {
 
       <div className="content">
         {/* Tab-uri */}
-        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
-          {[
+        <Taburi activ={tab} onSchimba={setTab} taburi={[
             { key: 'clienti',   icon: 'ti-users',    label: 'Clienți & Istoric' },
             { key: 'utilitati', icon: 'ti-plug',      label: 'Citiri utilități' },
             { key: 'documente', icon: 'ti-files',     label: `Documente (${documente.length})` },
-          ].map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)} style={{
-              padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
-              cursor: 'pointer', borderBottom: `2px solid ${tab === t.key ? 'var(--blue)' : 'transparent'}`,
-              color: tab === t.key ? 'var(--blue)' : 'var(--slate)', marginBottom: -1,
-              display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit'
-            }}>
-              <i className={`ti ${t.icon}`} /> {t.label}
-            </button>
-          ))}
-        </div>
+        ]} />
 
         {/* ── Tab Clienți & Istoric ─────────────────────────── */}
         {tab === 'clienti' && (

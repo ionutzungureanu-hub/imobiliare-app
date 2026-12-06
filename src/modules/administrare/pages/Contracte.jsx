@@ -1,6 +1,7 @@
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import {
   getSeriiContracte, addSerieContract, deleteSerieContract, getNextNumarSerie, updateNumarSerie,
@@ -179,24 +180,13 @@ export default function Contracte() {
       <div className="content">
         {/* Tab-uri */}
         {tab !== 'editor' && (
-          <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
-            {[
+          <Taburi activ={tab} onSchimba={setTab} taburi={[
               { key: 'reg_comercial',   icon: 'ti-building-store', label: 'Registru comercial' },
               { key: 'reg_rezidential', icon: 'ti-home',           label: 'Registru rezidențial' },
               { key: 'drafturi',  icon: 'ti-files',    label: `Drafturi (${drafturi.length})` },
               { key: 'templates', icon: 'ti-template',  label: `Template-uri (${templates.length})` },
               { key: 'serii',     icon: 'ti-list-numbers', label: `Serii numerotare (${serii.length})` },
-            ].map(t => (
-              <button key={t.key} onClick={() => setTab(t.key)} style={{
-                padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
-                cursor: 'pointer', borderBottom: `2px solid ${tab === t.key ? 'var(--blue)' : 'transparent'}`,
-                color: tab === t.key ? 'var(--blue)' : 'var(--slate)', marginBottom: -1,
-                display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit'
-              }}>
-                <i className={`ti ${t.icon}`} /> {t.label}
-              </button>
-            ))}
-          </div>
+          ]} />
         )}
 
         {loading && <SceletTabel />}

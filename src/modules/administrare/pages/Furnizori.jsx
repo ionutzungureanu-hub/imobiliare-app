@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
@@ -133,9 +134,7 @@ export default function Furnizori() {
                   <button className="btn btn-danger btn-sm" onClick={() => sterge(furn)}><i className="ti ti-trash" /></button>
                 </span>}
               </div>
-              <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', padding: '0 12px', overflowX: 'auto' }}>
-                {['Date', 'Locuri de consum', 'Facturi primite', 'Acte'].map(t => <button key={t} style={tabStil(tab === t)} onClick={() => setTab(t)}>{t}</button>)}
-              </div>
+              <div style={{ padding: '10px 12px 0' }}><Taburi activ={tab} onSchimba={setTab} style={{ marginBottom: 0 }} taburi={['Date', 'Locuri de consum', 'Facturi primite', 'Acte'].map(t => ({ key: t, label: t }))} /></div>
               <div style={{ padding: 16, fontSize: 14, lineHeight: 1.9 }}>
                 {tab === 'Date' && (
                   <>

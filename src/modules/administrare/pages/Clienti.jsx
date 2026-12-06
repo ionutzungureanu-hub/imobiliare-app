@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { esteActiv } from '../services/registruUtils'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { getClienti, getRegistru, addClient, updateClient, deleteClient, toggleClientActiv, getSpatii, getImobile } from '../../../shared/firebase/firestore'
 import { useToast } from '../../../shared/components/Toast'
 import { whatsappLink } from '../../../shared/utils'
@@ -248,24 +249,10 @@ export default function Clienti() {
         </div>
 
         {/* Tab-uri */}
-        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 16 }}>
-          {[
-            { key: 'PJ', icon: 'ti-building-store', label: `Persoane Juridice`, activi: activiPJ.length, inactivi: inactiviPJ.length },
-            { key: 'PF', icon: 'ti-user',            label: `Persoane Fizice`,  activi: activiPF.length, inactivi: inactiviPF.length },
-          ].map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)} style={{
-              padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
-              cursor: 'pointer', borderBottom: `2px solid ${tab === t.key ? 'var(--blue)' : 'transparent'}`,
-              color: tab === t.key ? 'var(--blue)' : 'var(--slate)', marginBottom: -1,
-              display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit'
-            }}>
-              <i className={`ti ${t.icon}`} />
-              {t.label}
-              <span className="badge badge-green" style={{ fontSize: 10 }}>{t.activi} activi</span>
-              {t.inactivi > 0 && <span className="badge badge-gray" style={{ fontSize: 10 }}>{t.inactivi} arhivă</span>}
-            </button>
-          ))}
-        </div>
+        <Taburi activ={tab} onSchimba={setTab} taburi={[
+          { key: 'PJ', icon: 'ti-building-store', label: 'Persoane Juridice', extra: <><span className="badge badge-green" style={{ fontSize: 10 }}>{activiPJ.length} activi</span>{inactiviPJ.length > 0 && <span className="badge badge-gray" style={{ fontSize: 10 }}>{inactiviPJ.length} arhivă</span>}</> },
+          { key: 'PF', icon: 'ti-user', label: 'Persoane Fizice', extra: <><span className="badge badge-green" style={{ fontSize: 10 }}>{activiPF.length} activi</span>{inactiviPF.length > 0 && <span className="badge badge-gray" style={{ fontSize: 10 }}>{inactiviPF.length} arhivă</span>}</> },
+        ]} />
 
         {/* Tabel PJ */}
         {tab === 'PJ' && (
