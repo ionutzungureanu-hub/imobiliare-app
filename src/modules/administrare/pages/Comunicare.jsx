@@ -3,11 +3,15 @@ import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos } from '../../../shared/firebase/firestore'
-import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv } from '../../../shared/services/casuteService'
+import { getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
+import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv, copiazaInArhiva } from '../../../shared/services/casuteService'
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { useImobile } from '../../../shared/hooks/useImobile'
 
 const MAX_ATAS = 3_000_000
+// Atașamentele pot fi fișiere locale ({nume, tip, base64}) sau documente din Arhivă ({docId, nume, marime})
+const dimensiune = (l) => l.reduce((t, f) => t + (f.docId ? (f.marime || 0) : f.base64.length * 0.75), 0)
+const cuAtasamente = (l) => ({ atasamente: l.filter(f => !f.docId), docuri: l.filter(f => f.docId).map(f => f.docId) })
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
 const useMobil = () => {
   const [m, setM] = useState(() => window.innerWidth <= 768)
@@ -240,7 +244,7 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
     try {
       const noi = await Promise.all(lista.map(fisierBase64))
       const total = [...fisiere, ...noi]
-      if (total.reduce((t, f) => t + f.base64.length, 0) * 0.75 > MAX_ATAS) return toast('Atașamentele depășesc 3 MB în total.', 'error')
+      if (dimensiune(total) > MAX_ATAS) return toast('Atașamentele depășesc 3 MB în total.', 'error')
       setFisiere(total)
     } catch (er) { toast(er.message, 'error') }
   }
@@ -249,7 +253,7 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
     if (!tinta || !EMAIL_RE.test(tinta)) return toast('Nu am adresa destinatarului.', 'error')
     setTrimite(true)
     try {
-      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre: [tinta], subiect, text, raspundeLa: (ultimPrimit || conv.ultim).id, atasamente: fisiere, semnatura: semn })
+      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre: [tinta], subiect, text, raspundeLa: (ultimPrimit || conv.ultim).id, ...cuAtasamente(fisiere), semnatura: semn })
       toast(r.avertisment || 'Mesajul a fost trimis'); setText(''); setFisiere([]); onTrimis(r.id)
     } catch (e) { toast(e.message, 'error') }
     setTrimite(false)
@@ -277,7 +281,7 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
       {!cos && <div style={{ padding: 14, borderTop: '1px solid var(--border)' }}>
         <div style={{ fontSize: 12, color: 'var(--slate)', marginBottom: 6 }}>Răspunzi către <strong>{tinta || '—'}</strong>, de pe <strong>{casuta.adresa}</strong></div>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Scrie răspunsul…" style={{ width: '100%', resize: 'vertical' }} />
-        <Fisiere fisiere={fisiere} setFisiere={setFisiere} adauga={adauga} />
+        <Fisiere fisiere={fisiere} setFisiere={setFisiere} adauga={adauga} toast={toast} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginTop: 8 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer' }}><input type="checkbox" checked={semn} onChange={e => setSemn(e.target.checked)} /> Cu semnătură</label>
           <button className="btn btn-primary" onClick={raspunde} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
@@ -287,13 +291,22 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
   )
 }
 
-function Fisiere({ fisiere, setFisiere, adauga }) {
+function Fisiere({ fisiere, setFisiere, adauga, toast }) {
+  const [arhiva, setArhiva] = useState(false)
+  const dinArhiva = (docs) => {
+    const noi = docs.filter(d => !fisiere.some(f => f.docId === d.id)).map(d => ({ docId: d.id, nume: d.nume || 'document', marime: d.marime || 0 }))
+    const total = [...fisiere, ...noi]
+    if (dimensiune(total) > MAX_ATAS) return toast('Atașamentele depășesc 3 MB în total.', 'error')
+    setFisiere(total); setArhiva(false)
+  }
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 8 }}>
       <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}><i className="ti ti-paperclip" /> Atașează
         <input type="file" multiple onChange={adauga} style={{ display: 'none' }} /></label>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setArhiva(true)}><i className="ti ti-archive" /> Din arhivă</button>
+      {arhiva && <PickerArhiva onClose={() => setArhiva(false)} onAdauga={dinArhiva} toast={toast} />}
       {fisiere.map((f, i) => (
-        <span key={i} className="badge badge-gray" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{f.nume}
+        <span key={i} className="badge badge-gray" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{f.docId && <i className="ti ti-archive" />}{f.nume}
           <button onClick={() => setFisiere(fisiere.filter((_, j) => j !== i))} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }} aria-label="Elimină"><i className="ti ti-x" /></button></span>
       ))}
     </div>
@@ -302,6 +315,8 @@ function Fisiere({ fisiere, setFisiere, adauga }) {
 
 function Mesaj({ m, toast, onSterge }) {
   const [tot, setTot] = useState(false)
+  const [arhiveaza, setArhiveaza] = useState(null) // indexul atașamentului care se salvează
+  const [salvate, setSalvate] = useState({})
   const iesire = m.directie === 'out'
   const text = String(m.text || '')
   const lung = text.length > 1500 && !tot
@@ -322,10 +337,16 @@ function Mesaj({ m, toast, onSterge }) {
       {(m.atasamente || []).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {m.atasamente.map((a, i) => (
-            <button key={i} className="btn btn-ghost btn-sm" onClick={() => descarca(i)}><i className="ti ti-paperclip" /> {a.nume} <small style={{ color: 'var(--slate)' }}>{marime(a.marime || 0)}</small></button>
+            <span key={i} style={{ display: 'inline-flex', gap: 2 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => descarca(i)}><i className="ti ti-paperclip" /> {a.nume} <small style={{ color: 'var(--slate)' }}>{marime(a.marime || 0)}</small></button>
+              {!a.inline && (salvate[i]
+                ? <span className="badge badge-green" style={{ alignSelf: 'center' }}><i className="ti ti-check" /> Salvat</span>
+                : <button className="btn btn-ghost btn-sm" onClick={() => setArhiveaza(i)} title="Salvează în Arhiva de documente"><i className="ti ti-archive" /> În arhivă</button>)}
+            </span>
           ))}
         </div>
       )}
+      {arhiveaza !== null && <SalveazaArhiva m={m} index={arhiveaza} toast={toast} onClose={() => setArhiveaza(null)} onSalvat={() => { setSalvate(s => ({ ...s, [arhiveaza]: true })); setArhiveaza(null) }} />}
     </div>
   )
 }
@@ -340,7 +361,7 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
     try {
       const noi = await Promise.all(lista.map(fisierBase64))
       const total = [...st.fisiere, ...noi]
-      if (total.reduce((t, f) => t + f.base64.length, 0) * 0.75 > MAX_ATAS) return toast('Atașamentele depășesc 3 MB în total.', 'error')
+      if (dimensiune(total) > MAX_ATAS) return toast('Atașamentele depășesc 3 MB în total.', 'error')
       set('fisiere', total)
     } catch (er) { toast(er.message, 'error') }
   }
@@ -351,7 +372,7 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
     if (!st.text.trim()) return toast('Scrie mesajul.', 'error')
     setTrimite(true)
     try {
-      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre, cc, subiect: st.subiect.trim(), text: st.text, atasamente: st.fisiere, semnatura: semn })
+      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre, cc, subiect: st.subiect.trim(), text: st.text, ...cuAtasamente(st.fisiere), semnatura: semn })
       toast(r.avertisment || 'Mesajul a fost trimis'); onTrimis(r.id)
     } catch (e) { toast(e.message, 'error') }
     setTrimite(false)
@@ -368,13 +389,152 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
             <div className="form-group full"><label>Cc</label><input value={st.cc} onChange={e => set('cc', e.target.value)} /></div>
             <div className="form-group full"><label>Subiect *</label><input value={st.subiect} onChange={e => set('subiect', e.target.value)} /></div>
             <div className="form-group full"><label>Mesaj *</label><textarea rows={8} value={st.text} onChange={e => set('text', e.target.value)} style={{ resize: 'vertical' }} />
-              <Fisiere fisiere={st.fisiere} setFisiere={(f) => set('fisiere', f)} adauga={adauga} /></div>
+              <Fisiere fisiere={st.fisiere} setFisiere={(f) => set('fisiere', f)} adauga={adauga} toast={toast} /></div>
           </div>
         </div>
         <div className="modal-footer">
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer', marginRight: 'auto' }}><input type="checkbox" checked={semn} onChange={e => setSemn(e.target.checked)} /> Cu semnătură</label>
           <button className="btn btn-ghost" onClick={() => setSt(null)}>Anulează</button>
           <button className="btn btn-primary" onClick={trimiteMesaj} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── alege documente din Arhivă ca atașamente ───────────────────────────
+const ETICHETE = { client: 'Client', imobil: 'Imobil', entitate: 'Firmă', furnizor: 'Furnizor', manager: 'Manager' }
+function PickerArhiva({ onClose, onAdauga, toast }) {
+  const { isAdmin } = useAuth()
+  const [docs, setDocs] = useState([])
+  const [incarc, setIncarc] = useState(true)
+  const [cauta, setCauta] = useState('')
+  const [tip, setTip] = useState('')
+  const [alese, setAlese] = useState([])
+  useEffect(() => {
+    (async () => {
+      try {
+        const m = new Map()
+        const adauga = (l) => l.forEach(d => m.set(d.id, d))
+        adauga(await getDocumente())
+        if (!isAdmin) { // firmele și furnizorii nu au imobil: se citesc separat
+          const ent = await getEntitatiEmitente().catch(() => [])
+          const rez = await Promise.all([...ent.map(e => getDocumenteEntitate(e.id).catch(() => [])), getDocumenteFurnizoriToate().catch(() => [])])
+          rez.forEach(adauga)
+        }
+        setDocs([...m.values()].filter(d => d.url).sort((a, b) => String(a.nume).localeCompare(String(b.nume))))
+      } catch (e) { toast(mesajEroare(e, 'Încărcare arhivă'), 'error') }
+      setIncarc(false)
+    })()
+  }, [])
+  const q = cauta.trim().toLowerCase()
+  const lista = docs.filter(d => (!tip || d.entityType === tip) && (!q || [d.nume, d.entityNume, d.tip, d.an].join(' ').toLowerCase().includes(q)))
+  const tipuri = [...new Set(docs.map(d => d.entityType))]
+  const comuta = (d) => setAlese(a => a.some(x => x.id === d.id) ? a.filter(x => x.id !== d.id) : [...a, d])
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-box">
+        <div className="modal-head"><h3>Atașează din Arhivă</h3><button className="modal-close" onClick={onClose}><i className="ti ti-x" /></button></div>
+        <div className="modal-body">
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder="Caută după document, client, imobil, an…" style={{ flex: 1 }} />
+            <select value={tip} onChange={e => setTip(e.target.value)}><option value="">Toate</option>{tipuri.map(t => <option key={t} value={t}>{ETICHETE[t] || t}</option>)}</select>
+          </div>
+          <div style={{ maxHeight: '48vh', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
+            {incarc ? <p style={{ padding: 14, color: 'var(--slate)' }}>Se încarcă…</p> : lista.length === 0 ? <p style={{ padding: 14, color: 'var(--slate)' }}>Niciun document.</p> : lista.map(d => (
+              <label key={d.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: alese.some(x => x.id === d.id) ? 'var(--blue-light, #E4E8F2)' : '#fff' }}>
+                <input type="checkbox" checked={alese.some(x => x.id === d.id)} onChange={() => comuta(d)} style={{ width: 17, height: 17 }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--blue)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.nume}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--slate)' }}>{ETICHETE[d.entityType] || d.entityType}: {d.entityNume || '—'}{d.tip && d.tip !== d.nume ? ` · ${d.tip}` : ''}{d.an ? ` · ${d.an}` : ''}{d.marime ? ` · ${marime(d.marime)}` : ''}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--slate)', marginTop: 6 }}>Maximum 3 MB în total pe mesaj.</div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Anulează</button>
+          <button className="btn btn-primary" disabled={!alese.length} onClick={() => onAdauga(alese)}><i className="ti ti-paperclip" /> Atașează{alese.length ? ` (${alese.length})` : ''}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── salvează un atașament primit în Arhivă ─────────────────────────────
+const TIPURI_DOC = {
+  client_PF: ['Carte de identitate', 'Contract de închiriere', 'Act adițional', 'Procură', 'Dovadă venit', 'Altul'],
+  client_PJ: ['Contract de închiriere', 'Act adițional', 'Certificat înregistrare ORC', 'CUI / CIF', 'Statut firmă', 'Hotărâre AGA', 'Împuternicire', 'Altul'],
+  imobil: ['Contract vânzare-cumpărare', 'Extras carte funciară', 'Extras de informare', 'Autorizație construcție', 'Certificat energetic', 'Releveu / Plan cadastral', 'Asigurare imobil', 'Altul'],
+  entitate: ['Act constitutiv', 'Certificat înregistrare', 'Document fiscal', 'Contract', 'Altul'],
+  furnizor: ['Contract furnizare', 'Act adițional', 'Ofertă', 'Corespondență', 'Altul'],
+}
+function SalveazaArhiva({ m, index, toast, onClose, onSalvat }) {
+  const { user, isAdmin } = useAuth()
+  const { imobile } = useImobile()
+  const a = m.atasamente[index]
+  const [clienti, setClienti] = useState([])
+  const [firme, setFirme] = useState([])
+  const [furnizori, setFurnizori] = useState([])
+  const [cat, setCat] = useState('client')
+  const [ent, setEnt] = useState('')
+  const [tip, setTip] = useState('')
+  const [tipCustom, setTipCustom] = useState('')
+  const [an, setAn] = useState(new Date().getFullYear())
+  const [nume, setNume] = useState(String(a.nume || '').replace(/\.[^.]+$/, ''))
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    getClienti().then(setClienti).catch(() => {})
+    getEntitatiEmitente().then(setFirme).catch(() => {})
+    if (isAdmin) getFurnizori().then(setFurnizori).catch(() => {})
+  }, [])
+  useEffect(() => { setEnt(''); setTip('') }, [cat])
+  const optiuni = cat === 'client' ? clienti.filter(c => c.activ !== false).map(c => ({ id: c.id, nume: c.nume, pj: c.tip === 'PJ' }))
+    : cat === 'imobil' ? imobile.map(i => ({ id: i.id, nume: i.nume }))
+    : cat === 'entitate' ? firme.map(f => ({ id: f.id, nume: f.nume }))
+    : furnizori.map(f => ({ id: f.id, nume: f.nume || f.denumire }))
+  const sel = optiuni.find(o => o.id === ent)
+  const cheieTip = cat === 'client' ? (sel?.pj ? 'client_PJ' : 'client_PF') : cat
+  const salveaza = async () => {
+    if (!sel) return toast('Alege entitatea.', 'error')
+    if (!nume.trim()) return toast('Completează numele documentului.', 'error')
+    const tipDoc = tip === 'Altul' ? tipCustom : tip
+    setSaving(true)
+    try {
+      const f = await copiazaInArhiva({ mesajId: m.id, index, categorie: cat, entitateId: ent })
+      const data = { entityType: cat, entityId: ent, entityNume: sel.nume, nume: nume.trim(), tip: tipDoc || nume.trim(), an: Number(an), url: f.url, path: f.path, format: f.format, marime: f.marime, uploadatDe: user?.uid, sursaMesajId: m.id }
+      if (cat === 'entitate') await addDocumentEntitate(data)
+      else if (cat === 'furnizor') await addDocumentFurnizor(data)
+      else await addDocument(cat === 'imobil' ? { ...data, imobilId: ent } : data)
+      toast('Salvat în Arhivă'); onSalvat()
+    } catch (e) { toast(e.message || mesajEroare(e, 'Salvare în arhivă'), 'error') }
+    setSaving(false)
+  }
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-box">
+        <div className="modal-head"><h3>Salvează în Arhivă</h3><button className="modal-close" onClick={onClose}><i className="ti ti-x" /></button></div>
+        <div className="modal-body">
+          <div style={{ fontSize: 13, color: 'var(--slate)', marginBottom: 10 }}><i className="ti ti-paperclip" /> {a.nume}</div>
+          <div className="form-grid">
+            <div className="form-group"><label>Aparține de</label>
+              <select value={cat} onChange={e => setCat(e.target.value)}>
+                <option value="client">Client</option><option value="imobil">Imobil</option><option value="entitate">Firmă emitentă</option>{isAdmin && <option value="furnizor">Furnizor</option>}
+              </select></div>
+            <div className="form-group"><label>{ETICHETE[cat]} *</label>
+              <select value={ent} onChange={e => setEnt(e.target.value)}><option value="">— alege —</option>{optiuni.map(o => <option key={o.id} value={o.id}>{o.nume}</option>)}</select></div>
+            <div className="form-group full"><label>Nume document *</label><input value={nume} onChange={e => setNume(e.target.value)} /></div>
+            <div className="form-group"><label>Tip</label>
+              <select value={tip} onChange={e => setTip(e.target.value)}><option value="">— alege —</option>{(TIPURI_DOC[cheieTip] || []).map(t => <option key={t} value={t}>{t}</option>)}</select></div>
+            <div className="form-group"><label>An</label>
+              <select value={an} onChange={e => setAn(e.target.value)}>{Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map(y => <option key={y} value={y}>{y}</option>)}</select></div>
+            {tip === 'Altul' && <div className="form-group full"><label>Tip personalizat</label><input value={tipCustom} onChange={e => setTipCustom(e.target.value)} /></div>}
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Anulează</button>
+          <button className="btn btn-primary" onClick={salveaza} disabled={saving}><i className="ti ti-archive" /> {saving ? 'Se salvează…' : 'Salvează'}</button>
         </div>
       </div>
     </div>
