@@ -8,6 +8,7 @@ import { getFurnizori, addFurnizor, updateFurnizor, deleteFurnizor, getLocuriCon
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
+import DePlatit from './DePlatit'
 
 const UZUALI = [
   { nume: 'PPC', categorii: ['energie', 'gaz'], domenii: ['ppcgroup.com', 'ppcenergy.ro'] },
@@ -37,6 +38,7 @@ export default function Furnizori() {
   const [incarc, setIncarc] = useState(true)
   const [deschis, setDeschis] = useState(null)
   const [tab, setTab] = useState('Date')
+  const [vedere, setVedere] = useState('furnizori') // 'furnizori' | 'deplatit'
   const [form, setForm] = useState(null)
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -96,7 +98,12 @@ export default function Furnizori() {
         {isAdmin && !furn && <button className="btn btn-primary btn-sm" onClick={() => deschide()}><i className="ti ti-plus" /> Furnizor</button>}
       </Topbar>
       <div className="content">
-        {!furn && (
+        {!furn && <Taburi activ={vedere} onSchimba={setVedere} taburi={[{ key: 'furnizori', label: 'Furnizori' }, { key: 'deplatit', label: 'De plătit' }]} />}
+        {!furn && vedere === 'deplatit' && !incarc && (
+          <DePlatit facturi={facturi} locuri={locuri} imobile={imobile} onSchimbat={incarca}
+            contPlata={(f) => lista.find(x => seMatch(x.nume, f.furnizor))?.contPlata || ''} />
+        )}
+        {!furn && vedere === 'furnizori' && (
           <div className="card">
             {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
               <div className="empty">
@@ -154,10 +161,11 @@ export default function Furnizori() {
                 {tab === 'Acte' && <DocumenteEntitate entityType="furnizor" entityId={furn.id} entityNume={furn.nume} tip="furnizor" poate={isAdmin} />}
                 {tab === 'Facturi primite' && (facturiF.length === 0 ? <span style={{ color: '#666' }}>Nicio factură primită de la acest furnizor.</span> : (
                   <table>
-                    <thead><tr><th>Emisă</th><th>Nr. factură</th><th>Imobil</th><th style={{ textAlign: 'right' }}>Total (lei)</th><th>Stare</th></tr></thead>
+                    <thead><tr><th>Emisă</th><th>Nr. factură</th><th>Imobil</th><th style={{ textAlign: 'right' }}>Total (lei)</th><th>Stare</th><th>Plată</th></tr></thead>
                     <tbody>{facturiF.map(f => (
                       <tr key={f.id}><td>{zi(f.dataEmitere)}</td><td>{`${f.serie || ''} ${f.nrFactura || ''}`.trim() || '–'}</td><td>{f.imobilId ? numeImobil(f.imobilId) : 'Neatribuită'}</td>
-                        <td style={{ textAlign: 'right' }}>{lei(f.totalCuTva)}</td><td>{f.validare?.stare === 'OK' ? 'OK' : 'de verificat'}</td></tr>
+                        <td style={{ textAlign: 'right' }}>{lei(f.totalCuTva)}</td><td>{f.validare?.stare === 'OK' ? 'OK' : 'de verificat'}</td>
+                        <td>{f.plata ? <span className="badge badge-green">Plătită {zi(f.plata.data)}</span> : Number(f.totalCuTva) > 0 ? <span className="badge badge-amber">De plătit</span> : '–'}</td></tr>
                     ))}</tbody>
                   </table>
                 ))}
