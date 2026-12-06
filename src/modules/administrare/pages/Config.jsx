@@ -4,7 +4,7 @@ import { useToast } from '../../../shared/components/Toast'
 import SelectorLocatie from '../../../shared/components/SelectorLocatie'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
-import { getConfig, saveConfig, getImobile, getSpatii, getPreturiImobil, savePreturiImobil, getContoareSpatiu, saveContor, deleteContor, getCitiriContor, migreazaContoare, repairDrafturiContracte, migreazaImobilId } from '../../../shared/firebase/firestore'
+import { getConfig, saveConfig, getImobile, getSpatii, getContoareSpatiu, saveContor, deleteContor, getCitiriContor, migreazaContoare, repairDrafturiContracte, migreazaImobilId } from '../../../shared/firebase/firestore'
 import { FURNIZORI, testeazaConexiunea } from '../../../shared/services/facturareApi'
 
 const emptyConfig = () => ({
@@ -28,9 +28,6 @@ export default function Config() {
   const [saving,   setSaving]   = useState(false)
   const [testing,  setTesting]  = useState(false)
   const [allImobile, setAllImobile] = useState([])
-  const [selImobil,  setSelImobil]  = useState('')
-  const [preturi,    setPreturi]    = useState({})
-  const [savingPret, setSavingPret] = useState(false)
   const [tabConfig,  setTabConfig]  = useState('contoare')
   const [migrStatus, setMigrStatus] = useState(null) // null | 'running' | 'done' | 'error'
   const [migrLog,    setMigrLog]    = useState([])
@@ -53,11 +50,6 @@ export default function Config() {
     getImobile().then(setAllImobile)
     getSpatii().then(setSpatii)
   }, [])
-
-  useEffect(() => {
-    if (!selImobil) return
-    getPreturiImobil(selImobil).then(p => setPreturi(p || {}))
-  }, [selImobil])
 
   const loadContoare = async () => {
     if (!selSpatiuC) { setContoare([]); setCitiriMap({}); return }
@@ -108,10 +100,7 @@ export default function Config() {
           {[
             { key: 'profil',      label: 'Profilul meu',        icon: 'ti-user' },
             { key: 'contoare',    label: 'Contoare',            icon: 'ti-plug' },
-            { key: 'preturi',     label: 'Prețuri utilități',   icon: 'ti-currency-leu' },
             { key: 'facturare',   label: 'Integrare facturare', icon: 'ti-plug' },
-            { key: 'emailjs',     label: 'EmailJS',             icon: 'ti-mail' },
-            { key: 'firebase',    label: 'Firebase',            icon: 'ti-database' },
             { key: 'mentenanta',  label: 'Mentenanță',          icon: 'ti-tool' },
           ].map(t => (
             <button key={t.key} onClick={() => setTabConfig(t.key)} style={{
@@ -373,76 +362,6 @@ export default function Config() {
           </div>
         )}
 
-        {/* ── Prețuri utilități per imobil ─────────────────────── */}
-        {tabConfig === 'preturi' && (
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div className="card-header">
-              <div>
-                <div className="card-title">Prețuri utilități per imobil</div>
-                <div className="card-subtitle">Prețul per unitate se aplică automat la calculul consumului</div>
-              </div>
-            </div>
-            <div className="card-body">
-              <div className="form-group" style={{ marginBottom: 20 }}>
-                <label>Selectează imobil</label>
-                <select value={selImobil} onChange={e => setSelImobil(e.target.value)}>
-                  <option value="">— Alege imobil —</option>
-                  {allImobile.map(im => <option key={im.id} value={im.id}>{im.nume}</option>)}
-                </select>
-              </div>
-
-              {selImobil && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                    {[
-                      { key: 'Energie electrică', label: 'Energie electrică', um: 'kWh', icon: 'ti-bolt', color: '#B8975A' },
-                      { key: 'Gaze',              label: 'Gaze',              um: 'mc',  icon: 'ti-flame', color: '#B24A4A' },
-                      { key: 'Apă rece',         label: 'Apă rece',         um: 'mc',  icon: 'ti-droplet', color: '#5B6B8C' },
-                      { key: 'Apă caldă',        label: 'Apă caldă',        um: 'mc',  icon: 'ti-droplet', color: '#A8692B' },
-                      { key: 'Internet',         label: 'Internet',         um: 'lună',icon: 'ti-wifi',    color: '#2F6F4F' },
-                    ].map(u => (
-                      <div key={u.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, background: 'var(--slate-light)', borderRadius: 8, border: '1px solid var(--border)' }}>
-                        <i className={`ti ${u.icon}`} style={{ color: u.color, fontSize: 20, flexShrink: 0 }} />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{u.label}</div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <input
-                              type="number"
-                              value={preturi[u.key] || ''}
-                              onChange={e => setPreturi(p => ({ ...p, [u.key]: e.target.value }))}
-                              placeholder="0.00"
-                              step="0.01"
-                              style={{ width: 80, padding: '4px 8px', fontSize: 13, textAlign: 'right' }}
-                            />
-                            <span style={{ fontSize: 12, color: 'var(--slate)' }}>RON/{u.um}</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button className="btn btn-primary" disabled={savingPret} onClick={async () => {
-                      setSavingPret(true)
-                      try {
-                        await savePreturiImobil(selImobil, preturi)
-                        toast('Prețuri salvate!')
-                      } catch (err) {
-                    console.error('SaveContor error:', err)
-                    toast('Eroare: ' + (err.message || 'Verifică regulile Firestore'), 'error')
-                  }
-                      finally { setSavingPret(false) }
-                    }}>
-                      <i className="ti ti-device-floppy" />
-                      {savingPret ? 'Se salvează…' : 'Salvează prețuri'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
         {tabConfig === 'facturare' && <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-header">
             <div>
@@ -585,58 +504,13 @@ export default function Config() {
         </div>
 
 }
-        {tabConfig === 'emailjs' && <div className="card" style={{ marginBottom: 16 }}>
-          <div className="card-header">
-            <div className="card-title">EmailJS — trimitere emailuri</div>
-            <div className="card-subtitle">Configurat prin variabile de mediu Netlify</div>
-          </div>
-          <div className="card-body" style={{ fontSize: 13, color: 'var(--slate)', lineHeight: 1.8 }}>
-            <p style={{ marginBottom: 10 }}>Pași configurare:</p>
-            <ol style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <li>Cont gratuit la <a href="https://www.emailjs.com" target="_blank" rel="noreferrer" style={{ color: 'var(--blue)' }}>emailjs.com</a> (200 emailuri/lună gratuit)</li>
-              <li>Adaugă un <strong>Service</strong> → Yahoo Mail sau Gmail</li>
-              <li>Creează template-uri: <code>template_factura</code> și <code>template_mesaj</code></li>
-              <li>Copiază <strong>Service ID</strong>, <strong>Template IDs</strong> și <strong>Public Key</strong></li>
-              <li>Adaugă în <strong>Netlify → Environment variables</strong></li>
-            </ol>
-            <div style={{ marginTop: 12, padding: 12, background: 'var(--slate-light)', borderRadius: 6, fontSize: 12 }}>
-              <strong>Variabile necesare în Netlify:</strong><br />
-              <code>VITE_EMAILJS_SERVICE_ID</code> &nbsp;
-              <code>VITE_EMAILJS_TEMPLATE_FACTURA</code> &nbsp;
-              <code>VITE_EMAILJS_TEMPLATE_MESAJ</code> &nbsp;
-              <code>VITE_EMAILJS_PUBLIC_KEY</code>
-            </div>
-          </div>
-        </div>
-
-}
-        {tabConfig === 'firebase' && <div className="card" style={{ marginBottom: 16 }}>
-          <div className="card-header">
-            <div className="card-title">Firebase — autentificare și date</div>
-          </div>
-          <div className="card-body" style={{ fontSize: 13, color: 'var(--slate)', lineHeight: 1.8 }}>
-            <ol style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <li>Creează proiect la <a href="https://console.firebase.google.com" target="_blank" rel="noreferrer" style={{ color: 'var(--blue)' }}>console.firebase.google.com</a></li>
-              <li>Activează <strong>Authentication → Email/Password</strong></li>
-              <li>Adaugă utilizatorii din <strong>Authentication → Users</strong></li>
-              <li>Activează <strong>Firestore Database</strong></li>
-              <li>Adaugă variabilele <code>VITE_FIREBASE_*</code> în Netlify</li>
-            </ol>
-            <div style={{ marginTop: 12, padding: 12, background: 'var(--slate-light)', borderRadius: 6, fontSize: 12 }}>
-              <strong>Reguli Firestore:</strong>
-              <pre style={{ marginTop: 6, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 11 }}>{`rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-    match /{doc=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}`}</pre>
-            </div>
-          </div>
-        </div>
-
-}
+        {tabConfig === 'facturare' && <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-header"><div>
+            <div className="card-title">Test extragere facturi</div>
+            <div className="card-subtitle">Încarci un PDF de factură și vezi ce date ar extrage aplicația. Nu se salvează nimic.</div>
+          </div></div>
+          <div className="card-body"><a className="btn btn-ghost" href="/facturi-test"><i className="ti ti-file-search" /> Deschide testul</a></div>
+        </div>}
 
         {/* ── Mentenanță ────────────────────────────────────────── */}
         {tabConfig === 'mentenanta' && (
@@ -888,18 +762,6 @@ service cloud.firestore {
           </div>
         )}
 
-        {tabConfig === 'firebase' && <div className="card">
-          <div className="card-header">
-            <div className="card-title">Deploy Netlify + GitHub</div>
-          </div>
-          <div className="card-body" style={{ fontSize: 13, color: 'var(--slate)', lineHeight: 1.8 }}>
-            <ol style={{ paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <li>Push pe GitHub → Netlify redeploy automat</li>
-              <li>Variabile de mediu: <strong>Site configuration → Environment variables</strong></li>
-              <li>Build command: <code>npm run build</code> · Publish: <code>dist</code></li>
-            </ol>
-          </div>
-        </div>}
 
       </div>
     </>

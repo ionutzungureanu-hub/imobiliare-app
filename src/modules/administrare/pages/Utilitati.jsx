@@ -11,7 +11,7 @@ import {
   getSpatii, getClienti, getImobile,
   getContoareSpatiu, saveContor, deleteContor,
   getCitiriContor, saveCitire, deleteCitire2,
-  getPreturiImobil, updateSpatiuMod,
+  updateSpatiuMod,
   getAllContoareCuCitiri
 } from '../../../shared/firebase/firestore'
 import { extractIndexFromImage, fileToBase64 } from '../services/ocrService'
@@ -469,12 +469,9 @@ export default function Utilitati() {
     setLoading(true)
     const sp = allSpatii.find(s => s.id === spatiuId)
     setSpatiu(sp)
-    const [ct, pr] = await Promise.all([
-      getContoareSpatiu(spatiuId),
-      imobilId ? getPreturiImobil(imobilId) : Promise.resolve({})
-    ])
+    const ct = await getContoareSpatiu(spatiuId)
     setContoare(ct)
-    setPreturi(pr)
+    setPreturi({}) // prețurile nu se mai țin în aplicație: valorile vin din facturi sau se introduc manual
     const map = {}
     await Promise.all(ct.map(async c => { map[c.id] = await getCitiriContor(c.id) }))
     setCitiriMap(map)
