@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getCereriPortal, getIndexuriPrimite, getFacturariPeStatus } from '../../../shared/firebase/firestore'
+import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getFacturiUtilitati, getLocuriConsum, getIndexuriPrimite, getFacturariPeStatus } from '../../../shared/firebase/firestore'
 import { esteActiv, azi } from '../services/registruUtils'
+import { facturiAsteptate } from '../services/facturiLipsa'
 import { luna0, numeLuna, sumarDeEmis, fmtD } from '../../facturare/services/facturareUtils'
 import GraficeDashboard from '../components/GraficeDashboard'
 import { SceletCarduri } from '../../../shared/components/Schelet'
@@ -69,11 +70,11 @@ function Alerte({ navigate, vizibil, isAdmin }) {
     let viu = true
     Promise.allSettled([
       getRegistru('comercial'), getRegistru('rezidential'), getSpatii(), getEntitatiEmitente(), getFacturariLuna(luna),
-      getCereriPortal(), getIndexuriPrimite('asteptare'), getImobile(), getFacturariPeStatus('emis'),
-    ]).then(([a, b, sp, en, fa, ce, ix, im, ne]) => {
+      getFacturiUtilitati(), getIndexuriPrimite('asteptare'), getImobile(), getFacturariPeStatus('emis'), getLocuriConsum(),
+    ]).then(([a, b, sp, en, fa, fu, ix, im, ne, lc]) => {
       if (!viu) return
       const v = (x) => x.status === 'fulfilled' ? x.value : null
-      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], cereri: (v(ce) || []).filter(c => c.status !== 'rezolvat'), indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [] })
+      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], lipsa: facturiAsteptate(v(fu) || [], v(lc) || []), indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [] })
     })
     return () => { viu = false }
   }, [])
@@ -128,8 +129,8 @@ function Alerte({ navigate, vizibil, isAdmin }) {
   const restante = (d.neincasate || []).filter(f => f.dataScadenta && f.dataScadenta < azi())
   if (vizibil('facturi') && restante.length) alerte.push(<Linie key="rest" icon="ti-cash-off" culoare="var(--red)" to="/facturi?tab=incasari">
     <strong>{restante.length}</strong> {restante.length === 1 ? 'factură restantă' : 'facturi restante'} (scadență depășită), în total <strong>{restante.reduce((s, f) => s + (Number(f.total) || 0), 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })} RON</strong></Linie>)
-  if ((d.cereri?.length ?? 0) > 0) alerte.push(<Linie key="cer" icon="ti-message-circle" culoare="var(--blue)" to="/portal-chiriasi">
-    <strong>{d.cereri.length}</strong> cereri noi din portalul chiriașilor</Linie>)
+  if ((d.lipsa?.length ?? 0) > 0) alerte.push(<Linie key="lipsa" icon="ti-mail-off" culoare="var(--amber)" to="/rapoarte?tab=refacturare">
+    <strong>{d.lipsa.length}</strong> {d.lipsa.length === 1 ? 'factură așteptată nu a sosit' : 'facturi așteptate nu au sosit'}: {d.lipsa.slice(0, 3).map(x => `${x.loc.furnizor || 'furnizor'} (ultima ${fmtD(x.ultima)})`).join(', ')}{d.lipsa.length > 3 ? '…' : ''}</Linie>)
   if ((d.indexuri?.length ?? 0) > 0) alerte.push(<Linie key="ixv" icon="ti-checks" culoare="var(--blue)" to="/citire?tab=validare">
     <strong>{d.indexuri.length}</strong> indexuri primite de la chiriași, de validat</Linie>)
 
