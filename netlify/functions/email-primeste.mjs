@@ -6,7 +6,8 @@
 import { timingSafeEqual, createHash } from 'node:crypto'
 import PostalMime from 'postal-mime'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
-import { getFirestore, FieldValue } from 'firebase-admin/firestore'
+import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { salveazaFisier } from './lib/stocare-facturi.mjs'
 
 const MAX_RAW = 4_700_000
 const MAX_PDF = 3_500_000
@@ -20,13 +21,18 @@ const json = (statusCode, o) => ({ statusCode, headers: { 'content-type': 'appli
 const baza = () => process.env.URL || process.env.DEPLOY_URL
 const antet = () => ({ 'content-type': 'application/json', 'x-rentis-secret': process.env.FACTURI_SECRET })
 
+const initDb = () => {
+  if (!getApps().length) {
+    const { FIREBASE_PROJECT_ID: projectId, FIREBASE_CLIENT_EMAIL: clientEmail, FIREBASE_PRIVATE_KEY: key } = process.env
+    if (!projectId || !clientEmail || !key) throw new Error('Lipsesc variabilele Firebase.')
+    initializeApp({ credential: cert({ projectId, clientEmail, privateKey: String(key).replace(/\\n/g, '\n') }) })
+  }
+  return getFirestore()
+}
+
 async function eroareInRentis(meta, mesaj) { // vizibilă adminului în „Facturi utilități → erori”
   try {
-    if (!getApps().length) {
-      const { FIREBASE_PROJECT_ID: projectId, FIREBASE_CLIENT_EMAIL: clientEmail, FIREBASE_PRIVATE_KEY: key } = process.env
-      initializeApp({ credential: cert({ projectId, clientEmail, privateKey: String(key || '').replace(/\\n/g, '\n') }) })
-    }
-    await getFirestore().collection('facturi_erori').add(JSON.parse(JSON.stringify({ ...meta, eroare: String(mesaj).slice(0, 500), la: FieldValue.serverTimestamp() })))
+    await initDb().collection('facturi_erori').add(JSON.parse(JSON.stringify({ ...meta, eroare: String(mesaj).slice(0, 500), la: FieldValue.serverTimestamp() })))
   } catch (e) { console.error('email-primeste (eroare nescrisă):', e.message) }
 }
 
@@ -50,6 +56,58 @@ const dinExpeditor = (adresa, domenii) => {
   return !!a && domenii.some((d) => a === d || a.endsWith('@' + d) || a.endsWith('.' + d))
 }
 
+
+// ── Comunicare: mesaje primite pe adresele din „Adrese e-mail” (colecția casute) ──────────────
+const textLiber = (email) => {
+  let t = email.text || ''
+  if (!t.trim() && email.html) {
+    t = email.html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+      .replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n')
+  }
+  return t.replace(/\r/g, '').trim().slice(0, 50000)
+}
+const normSubiect = (s) => String(s || '').replace(/^\s*((re|fw|fwd|răspuns|raspuns)\s*:\s*)+/i, '').trim().toLowerCase().slice(0, 200)
+const numeFisierSigur = (n) => String(n || 'fisier').replace(/[^\w.\- ]+/g, '_').slice(0, 80)
+const pers = (a) => ({ nume: String(a?.name || '').slice(0, 120), adresa: String(a?.address || '').toLowerCase() })
+
+async function primesteInCasuta(db, casuta, email, raw) {
+  const messageId = String(email.messageId || '').trim()
+  const id = 'in_' + createHash('sha1').update(messageId || raw).digest('hex').slice(0, 24)
+  const ref = db.collection('mesaje_email').doc(id)
+  if ((await ref.get()).exists) return { duplicat: true }
+  const subiect = String(email.subject || '(fără subiect)').slice(0, 300)
+  const de = pers(email.from)
+  const subiectNorm = normSubiect(subiect)
+  // Conversația: după antetele In-Reply-To / References, altfel după subiect + aceeași persoană
+  const legaturi = [email.inReplyTo, ...String(email.references || '').split(/\s+/)].map((x) => String(x || '').trim()).filter(Boolean).slice(0, 10)
+  let conversatieId = null
+  if (legaturi.length) {
+    const g = await db.collection('mesaje_email').where('casutaId', '==', casuta.id).where('messageId', 'in', legaturi).limit(1).get()
+    if (!g.empty) conversatieId = g.docs[0].data().conversatieId
+  }
+  if (!conversatieId && subiectNorm && de.adresa) {
+    const g = await db.collection('mesaje_email').where('casutaId', '==', casuta.id).where('subiectNorm', '==', subiectNorm).where('contraparte', '==', de.adresa).limit(1).get()
+    if (!g.empty) conversatieId = g.docs[0].data().conversatieId
+  }
+  const atasamente = []
+  for (const [i, a] of (email.attachments || []).slice(0, 10).entries()) {
+    if (!a.content || a.content.byteLength > MAX_RAW) continue
+    const nume = a.filename || (a.mimeType === 'message/rfc822' ? 'mesaj.eml' : `atasament-${i + 1}`)
+    const st = await salveazaFisier(`mesaje_email/${casuta.id}/${id}/${i}_${numeFisierSigur(nume)}`, Buffer.from(a.content), a.mimeType)
+    if (st) atasamente.push({ nume, tip: a.mimeType || '', marime: a.content.byteLength, bucket: st.bucket, path: st.path, inline: a.disposition === 'inline' })
+  }
+  let data = Timestamp.now()
+  try { if (email.date && !isNaN(new Date(email.date))) data = Timestamp.fromDate(new Date(email.date)) } catch {}
+  await ref.create(JSON.parse(JSON.stringify({
+    casutaId: casuta.id, conversatieId: conversatieId || id, directie: 'in', de,
+    catre: (email.to || []).map(pers), cc: (email.cc || []).map(pers),
+    subiect, subiectNorm, contraparte: de.adresa, text: textLiber(email), messageId, inReplyTo: String(email.inReplyTo || ''),
+    data, primitLa: FieldValue.serverTimestamp(), atasamente, citit: false,
+  })))
+  return { ok: true }
+}
+
 export const handler = async (event) => {
   const h = event.headers || {}
   if (event.httpMethod !== 'POST' || !egal(h['x-rentis-secret'], process.env.FACTURI_SECRET)) return json(401, { error: 'neautorizat' })
@@ -66,6 +124,19 @@ export const handler = async (event) => {
   const meta = { gmailMessageId: id, contGmail: CONT, sursa: 'email-direct' }
 
   try {
+    // Adresă de comunicare? (office@ etc.) → mesajul merge în Comunicare, nu în facturi
+    const catre = String(h['x-rentis-to'] || '').toLowerCase().trim()
+    if (catre) {
+      let casuta = null
+      try {
+        const g = await initDb().collection('casute').where('adresa', '==', catre).limit(1).get()
+        if (!g.empty && g.docs[0].data().activ !== false) casuta = { id: g.docs[0].id, ...g.docs[0].data() }
+      } catch (e) { console.error('email-primeste (casute):', e.message) }
+      if (casuta) {
+        const r = await primesteInCasuta(initDb(), casuta, email, raw)
+        return json(200, { ...r, casuta: casuta.id })
+      }
+    }
     const cfg = await setari()
     const subLow = subiect.toLowerCase()
     if ((cfg.subiecteIgnorate || []).some((x) => subLow.includes(String(x).toLowerCase()))) return json(200, { ignorat: 'subiect' })

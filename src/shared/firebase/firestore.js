@@ -1024,3 +1024,37 @@ export const saveMeniuConfig = async (cfg) => {
   const { updatedAt: _u, ...curat } = JSON.parse(JSON.stringify(cfg))
   await setDoc(doc(db, 'config', 'meniu'), { ...curat, updatedAt: serverTimestamp() })
 }
+
+// ── COMUNICARE: adrese de e-mail (casute) și mesajele lor ─────────────────────
+// casute/{id}: { adresa, nume, activ, acces[] } — doar administratorul le configurează și dă dreptul de vizualizare pe fiecare adresă.
+// mesaje_email: scrise doar de funcțiile server (primire / trimitere); citite de cei din acces[] al adresei.
+export const getCasute = async () => {
+  const snap = _scope.admin
+    ? await getDocs(collection(db, 'casute'))
+    : await getDocs(query(collection(db, 'casute'), where('acces', 'array-contains', auth.currentUser?.uid || '_')))
+  return _map(snap).sort((a, b) => String(a.adresa).localeCompare(String(b.adresa)))
+}
+// Folosit la login, înainte ca scope-ul să fie setat
+export const getCasuteAccesUser = async (uid) =>
+  _map(await getDocs(query(collection(db, 'casute'), where('acces', 'array-contains', uid)))).filter(c => c.activ !== false).map(c => c.id)
+export const saveCasuta = async (data) => {
+  const { id, acces, ...rest } = data
+  const adresa = String(rest.adresa || '').trim().toLowerCase()
+  if (id) { await updateDoc(doc(db, 'casute', id), stripUndefined({ ...rest, adresa, updatedAt: serverTimestamp() })); return id }
+  const ref = await addDoc(collection(db, 'casute'), stripUndefined({ ...rest, adresa, acces: acces || [], activ: true, creatLa: serverTimestamp() }))
+  return ref.id
+}
+export const deleteCasuta = async (id) => deleteDoc(doc(db, 'casute', id))
+export const setAccesCasuta = async (casutaId, uid, on) =>
+  updateDoc(doc(db, 'casute', casutaId), { acces: on ? arrayUnion(uid) : arrayRemove(uid) })
+
+export const getMesajeCasuta = async (casutaId) =>
+  _map(await getDocs(query(collection(db, 'mesaje_email'), where('casutaId', '==', casutaId))))
+    .sort((a, b) => (a.data?.seconds || 0) - (b.data?.seconds || 0))
+export const marcheazaMesajCitit = (id) => updateDoc(doc(db, 'mesaje_email', id), { citit: true })
+// Mesaje primite necitite, pe toate adresele la care are drept (insigna din meniu)
+export const numarMesajeNecitite = async (casuteIds) => {
+  const r = await Promise.all((casuteIds || []).map(c => getCount(query(collection(db, 'mesaje_email'),
+    where('casutaId', '==', c), where('directie', '==', 'in'), where('citit', '==', false))).then(s => s.data().count).catch(() => 0)))
+  return r.reduce((t, n) => t + n, 0)
+}
