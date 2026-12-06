@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
 import ErrorBoundary from './ErrorBoundary'
-import { numarIndexuriPrimite } from '../firebase/firestore'
+import { numarIndexuriPrimite, numarMesajeNecitite, getCasute } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
 import { moduleDinCale } from '../config/moduleCatalog'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
@@ -31,7 +31,7 @@ function Salut() {
 }
 
 export default function Layout() {
-  const { user, profile, isAdmin, logout } = useAuth()
+  const { user, profile, isAdmin, logout, casuteIds } = useAuth()
   const navigate  = useNavigate()
   const location  = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -48,13 +48,26 @@ export default function Layout() {
   useEffect(() => {
     numarIndexuriPrimite('asteptare').then(setInAsteptare).catch(() => {})
   }, [location.pathname])
-  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : 0
+  // Mesaje necitite în Comunicare (pe adresele la care are drept; administratorul pe toate)
+  const [necitite, setNecitite] = useState(0)
+  useEffect(() => {
+    let viu = true
+    ;(async () => {
+      try {
+        const ids = isAdmin ? (await getCasute()).filter(c => c.activ !== false).map(c => c.id) : (casuteIds || [])
+        const n = ids.length ? await numarMesajeNecitite(ids) : 0
+        if (viu) setNecitite(n)
+      } catch { /* insigna e opțională */ }
+    })()
+    return () => { viu = false }
+  }, [location.pathname, isAdmin, (casuteIds || []).join(',')])
+  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'comunicare' ? necitite : 0
   const { moduleMeniu, bara } = useMeniu()
   // Meniul decide ce se vede (Setări → Administrare meniu)
   const nav = moduleMeniu().map(m => ({ key: m.key, to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
   const MOBILE_NAV = bara().map(m => ({ to: m.to, icon: m.icon, label: m.scurt || m.label, badge: m.badge }))
   // Meniu în cascadă: fiecare secțiune se desface și arată paginile ei; secțiunea cu o singură pagină e link direct
-  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
+  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Comunicare': 'ti-mail', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
   const sectiuni = []
   nav.forEach(m => {
     let g = sectiuni.find(x => x.nume === m.section)

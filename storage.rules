@@ -37,9 +37,14 @@ service firebase.storage {
       allow read, write: if false;
     }
 
+    // Atașamentele mesajelor din Comunicare: acces doar prin funcția server (URL semnat), conform dreptului pe adresă
+    match /mesaje_email/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     // Restul fișierelor (documente, contracte, poze): personalul cu acces — fără folderul firmelor și al facturilor
     match /{allPaths=**} {
-      allow read, write: if !allPaths.matches('documente/entitati/.*') && !allPaths.matches('facturi_pdf/.*') && (isAdminS() || hasAccS());
+      allow read, write: if !allPaths.matches('documente/entitati/.*') && !allPaths.matches('facturi_pdf/.*') && !allPaths.matches('mesaje_email/.*') && (isAdminS() || hasAccS());
     }
   }
 }

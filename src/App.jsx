@@ -38,6 +38,8 @@ const CartonasSetari = lazy(() => import('./modules/administrare/pages/CartonasS
 const FacturiTest = lazy(() => import('./modules/administrare/pages/FacturiTest'))
 const IstoricModificari          = lazy(() => import('./modules/administrare/pages/IstoricVerificare'))
 const RegistruFirme              = lazy(() => import('./modules/administrare/pages/RegistruFirme'))
+const Comunicare                 = lazy(() => import('./modules/administrare/pages/Comunicare'))
+const AdreseEmail                = lazy(() => import('./modules/administrare/pages/AdreseEmail'))
 
 // Păstrează parametrii din URL (ex. ?clientId=...) când redirecționează spre fila potrivită din Facturi
 function RedirectFacturi({ tab }) {
@@ -124,6 +126,8 @@ export default function App() {
               <Route path="firme"            element={<Garda k="firme"><RegistruFirme /></Garda>} />
               <Route path="entitati"         element={<Garda k="entitati"><EntitatiEmitente /></Garda>} />
               <Route path="furnizori"        element={<Garda k="furnizori"><Furnizori /></Garda>} />
+              <Route path="comunicare"       element={<Garda k="comunicare"><Comunicare /></Garda>} />
+              <Route path="adrese-email"     element={<Garda k="casute"><AdreseEmail /></Garda>} />
             </Route>
           </Routes>
         </Suspense>

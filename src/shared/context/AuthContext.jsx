@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import { getUserProfile, getAccesUser, setScope, updateUserProfile, getEntitatiAccesUser } from '../firebase/firestore'
+import { getUserProfile, getAccesUser, setScope, updateUserProfile, getEntitatiAccesUser, getCasuteAccesUser } from '../firebase/firestore'
 import { setApelativ, adreseaza } from '../utils/apelativ'
 
 // Confirmările din aplicație se adresează direct: „Ionuț, ștergi contractul?”
@@ -23,12 +23,13 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [acces,   setAcces]   = useState(null)
   const [entIds,  setEntIds]   = useState([])
+  const [casuteIds, setCasuteIds] = useState([])
   const [loading, setLoading] = useState(true)
 
   const incarca = useCallback(async (u) => {
-    if (!u) { setProfile(null); setAcces(null); setEntIds([]); setScope({ admin: false, ids: [], ent: [] }); return }
+    if (!u) { setProfile(null); setAcces(null); setEntIds([]); setCasuteIds([]); setScope({ admin: false, ids: [], ent: [] }); return }
     // Cele trei citiri pornesc deodată (entitățile se ignoră pentru administrator)
-    const [rProf, rAcc, rEnt] = await Promise.allSettled([getUserProfile(u.uid), getAccesUser(u.uid), getEntitatiAccesUser(u.uid)])
+    const [rProf, rAcc, rEnt, rCas] = await Promise.allSettled([getUserProfile(u.uid), getAccesUser(u.uid), getEntitatiAccesUser(u.uid), getCasuteAccesUser(u.uid)])
     const prof = rProf.status === 'fulfilled' ? rProf.value : (console.warn('profil', rProf.reason), null)
     const acc  = rAcc.status === 'fulfilled' ? rAcc.value : (console.warn('acces', rAcc.reason), null)
     const activ  = !prof || prof.activ !== false
@@ -37,6 +38,7 @@ export function AuthProvider({ children }) {
     const ent = activ && !admin && rEnt.status === 'fulfilled' ? (rEnt.value || []) : []
     setScope({ admin, ids, ent })      // înainte de orice încărcare de date
     setEntIds(ent)
+    setCasuteIds(activ && rCas.status === 'fulfilled' ? (rCas.value || []) : [])
     setApelativ(prof?.apelativ || '')
     setProfile(prof)
     setAcces(acc)
@@ -74,13 +76,13 @@ export function AuthProvider({ children }) {
   const imobileAdministrate = null
   const esteDelegat = false
   const canEnt    = (entId) => isAdmin || entIds.includes(entId)
-  const faraAcces = !!user && !isAdmin && accessIds.length === 0 && entIds.length === 0
+  const faraAcces = !!user && !isAdmin && accessIds.length === 0 && entIds.length === 0 && casuteIds.length === 0
 
   return (
     <AuthContext.Provider value={{
       user, profile, acces, loading, login, logout, reload, salveazaApelativ,
       isAdmin, accessIds, nivelPe, canView, canWrite, canAdmin,
-      imobileAdministrate, esteDelegat, faraAcces, entitatiIds: entIds, canEnt,
+      imobileAdministrate, esteDelegat, faraAcces, entitatiIds: entIds, canEnt, casuteIds,
     }}>
       {!loading && children}
     </AuthContext.Provider>
