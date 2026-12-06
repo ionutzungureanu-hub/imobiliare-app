@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
-import { salveazaFisier } from './lib/stocare-facturi.mjs'
+import { salveazaFisier, dinUrlFirebase, citesteFisier } from './lib/stocare-facturi.mjs'
 import { semnaturaHtml, semnaturaText, logoDinDataUrl, SEMN_CID } from './lib/semnatura.mjs'
 
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
@@ -23,6 +23,16 @@ const adrese = (v, max) => [...new Set((Array.isArray(v) ? v : []).map((a) => cu
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const html = (t, semn = '') => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#2A2A30">${esc(t).replace(/\n/g, '<br>')}${semn}</div>`
 const normSubiect = (s) => String(s || '').replace(/^\s*((re|fw|fwd|răspuns|raspuns)\s*:\s*)+/i, '').trim().toLowerCase().slice(0, 200)
+const MAX_RAW_DOC = 3_200_000
+// Drepturile persoanei asupra unui document din Arhivă (aceleași reguli ca în Firestore): admin · firmă emitentă (acces[]) · furnizor (orice cont cu acces) · imobil (nivel ≥ 1)
+async function poateCitiDoc(db, uid, admin, d) {
+  if (admin) return true
+  if (d.entityType === 'entitate') { const e = await db.doc(`entitati_emitente/${String(d.entityId).replace(/\//g, '')}`).get(); return e.exists && (e.data().acces || []).includes(uid) }
+  const a = await db.doc(`acces/${uid}`).get()
+  if (!a.exists) return false
+  if (d.entityType === 'furnizor') return true
+  return !!d.imobilId && Number((a.data().imobile || {})[d.imobilId] || 0) >= 1
+}
 const numeFisierSigur = (n) => String(n || 'fisier').replace(/[^\w.\- ]+/g, '_').slice(0, 80)
 
 async function rezerva(db, uid, n) {
@@ -61,6 +71,22 @@ export const handler = async (event) => {
   if (!subiect) return json(400, { error: 'Subiect lipsă.' })
   if (!text.trim()) return json(400, { error: 'Mesajul este gol.' })
   const fisiere = (Array.isArray(p.atasamente) ? p.atasamente : []).slice(0, 8).filter((a) => a && a.base64 && a.nume)
+  // Documente alese din Arhivă (după id): se citesc din Storage, după verificarea dreptului
+  const docuri = [...new Set((Array.isArray(p.docuri) ? p.docuri : []).map((i) => String(i).replace(/\//g, '')))].slice(0, 5)
+  for (const did of docuri) {
+    const dd = await db.doc(`documente/${did}`).get()
+    if (!dd.exists) return json(404, { error: 'Un document din Arhivă nu mai există.' })
+    const d = dd.data()
+    if (!(await poateCitiDoc(db, caller.uid, admin, d))) return json(403, { error: `Nu ai drept pe documentul „${curata(d.nume)}”.` })
+    const loc = dinUrlFirebase(d.url)
+    if (!loc) return json(422, { error: `Documentul „${curata(d.nume)}” nu poate fi atașat (fișier lipsă).` })
+    try {
+      const { buf, tip } = await citesteFisier(loc.bucket, loc.path, MAX_RAW_DOC)
+      const ext = (loc.path.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5)
+      const nume = curata(d.nume) || 'document'
+      fisiere.push({ nume: ext && !nume.toLowerCase().endsWith('.' + ext) ? `${nume}.${ext}` : nume, tip, base64: buf.toString('base64') })
+    } catch (e) { return json(e.cod === 'MARE' ? 413 : 502, { error: e.cod === 'MARE' ? `Documentul „${curata(d.nume)}” depășește 3 MB.` : `Nu am putut citi documentul „${curata(d.nume)}”.` }) }
+  }
   if (fisiere.reduce((t, a) => t + String(a.base64).length, 0) > MAX_B64_TOTAL) return json(413, { error: 'Atașamentele depășesc 3 MB în total.' })
   try { if (!(await rezerva(db, caller.uid, to.length + cc.length))) return json(429, { error: `Ai atins plafonul zilnic de ${LIMITA_ZI} destinatari.` }) }
   catch (e) { console.error('rate_email:', e.message); return json(503, { error: 'Nu am putut verifica plafonul de trimitere.' }) }

@@ -329,6 +329,8 @@ export const getDocumenteDe = async (entityType, entityId, imobilId = null) =>
 export const getDocumenteFurnizor = async (furnizorId) =>
   _map(await getDocs(query(collection(db, 'documente'), where('entityType', '==', 'furnizor'), where('entityId', '==', furnizorId))))
     .sort((a, b) => (b.uploadatLa?.seconds || 0) - (a.uploadatLa?.seconds || 0))
+export const getDocumenteFurnizoriToate = async () =>
+  _map(await getDocs(query(collection(db, 'documente'), where('entityType', '==', 'furnizor'))))
 export const addDocumentFurnizor = async (data) =>
   addDoc(collection(db, 'documente'), stripUndefined({ ...data, entityType: 'furnizor', uploadatLa: serverTimestamp() }))
 

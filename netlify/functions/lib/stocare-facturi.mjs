@@ -48,3 +48,39 @@ export async function salveazaFisier(path, buf, contentType) {
   console.error('salveazaFisier:', ultima?.message)
   return null
 }
+
+// ── Legătura cu Arhiva de documente ──────────────────────────────────────
+// URL de descărcare Firebase → { bucket, path } (doar bucket-urile proiectului; alte adrese sunt refuzate)
+export function dinUrlFirebase(url) {
+  try {
+    const u = new URL(String(url))
+    if (u.hostname !== 'firebasestorage.googleapis.com') return null
+    const m = /^\/v0\/b\/([^/]+)\/o\/(.+)$/.exec(u.pathname)
+    if (!m || !candidate(null).includes(m[1])) return null
+    return { bucket: m[1], path: decodeURIComponent(m[2]) }
+  } catch { return null }
+}
+
+// Citește un fișier din Storage; refuză fișierele peste `maxBytes`
+export async function citesteFisier(bucket, path, maxBytes) {
+  const f = getStorage().bucket(bucket).file(path)
+  const [meta] = await f.getMetadata()
+  if (Number(meta.size) > maxBytes) { const e = new Error('prea mare'); e.cod = 'MARE'; throw e }
+  const [buf] = await f.download()
+  return { buf, tip: meta.contentType || 'application/octet-stream' }
+}
+
+// Copiază un fișier în Arhivă și întoarce linkul de descărcare (cu token), ca la încărcările din aplicație
+export async function salveazaInArhiva(path, buf, contentType, randomUUID) {
+  let ultima = null
+  const token = randomUUID()
+  for (const nume of candidate(bucketBun)) {
+    try {
+      await getStorage().bucket(nume).file(path).save(buf, { contentType: contentType || 'application/octet-stream', resumable: false, metadata: { metadata: { firebaseStorageDownloadTokens: token } } })
+      bucketBun = nume
+      return { bucket: nume, path, url: `https://firebasestorage.googleapis.com/v0/b/${nume}/o/${encodeURIComponent(path)}?alt=media&token=${token}` }
+    } catch (e) { ultima = e }
+  }
+  console.error('salveazaInArhiva:', ultima?.message)
+  return null
+}

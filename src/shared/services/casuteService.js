@@ -16,6 +16,7 @@ const apel = async (functie, payload) => {
 
 export const trimiteMesajCasuta = (p) => apel('comunicare-trimite', p)
 export const stergeDefinitiv = (p) => apel('comunicare-sterge', p)
+export const copiazaInArhiva = (p) => apel('comunicare-arhiveaza', p)
 export const urlAtasament = (mesajId, index) => apel('comunicare-atasament', { mesajId, index }).then(d => d.url)
 
 // Fișier din <input type="file"> → { nume, tip, base64 }
