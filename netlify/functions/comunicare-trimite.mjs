@@ -107,12 +107,12 @@ export const handler = async (event) => {
       const st = await salveazaFisier(`mesaje_email/${casuta.id}/${id}/${i}_${numeFisierSigur(a.nume)}`, Buffer.from(String(a.base64), 'base64'), a.tip)
       if (st) atasamente.push({ nume: curata(a.nume), tip: String(a.tip || ''), marime: Buffer.byteLength(String(a.base64), 'base64'), bucket: st.bucket, path: st.path })
     }
-    await db.collection('mesaje_email').doc(id).set(JSON.parse(JSON.stringify({
+    await db.collection('mesaje_email').doc(id).set({ ...JSON.parse(JSON.stringify({
       casutaId: casuta.id, conversatieId: conversatieId || id, directie: 'out',
       de: { nume: casuta.nume || '', adresa: casuta.adresa }, catre: to.map((a) => ({ nume: '', adresa: a })), cc: cc.map((a) => ({ nume: '', adresa: a })),
       subiect, subiectNorm: normSubiect(subiect), contraparte: to[0], text, messageId: '', resendId: idResend || '',
-      data: Timestamp.now(), atasamente, citit: true, semnatura: p.semnatura !== false, trimisDe: caller.email || caller.uid,
-    })))
+      atasamente, citit: true, semnatura: p.semnatura !== false, trimisDe: caller.email || caller.uid,
+    })), data: Timestamp.now() })
   } catch (e) {
     console.error('comunicare-trimite (salvare):', e.message)
     return json(200, { ok: true, avertisment: 'Mesajul a plecat, dar nu a putut fi salvat în istoric.' })

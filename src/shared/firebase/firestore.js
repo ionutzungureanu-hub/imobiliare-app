@@ -1050,7 +1050,7 @@ export const setAccesCasuta = async (casutaId, uid, on) =>
 
 export const getMesajeCasuta = async (casutaId) =>
   _map(await getDocs(query(collection(db, 'mesaje_email'), where('casutaId', '==', casutaId))))
-    .sort((a, b) => (a.data?.seconds || 0) - (b.data?.seconds || 0))
+    .sort((a, b) => (a.data?.seconds ?? a.data?._seconds ?? 0) - (b.data?.seconds ?? b.data?._seconds ?? 0))
 export const marcheazaMesajCitit = (id) => updateDoc(doc(db, 'mesaje_email', id), { citit: true })
 // Coș: mesajul rămâne în baza de date (marcat citit, ca să nu mai conteze la insigna din meniu) până la ștergerea definitivă
 export const mutaInCos = (ids) => Promise.all(ids.map(id => updateDoc(doc(db, 'mesaje_email', id), { sters: true, stersLa: serverTimestamp(), citit: true })))
