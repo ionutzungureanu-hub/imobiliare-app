@@ -3,8 +3,8 @@ import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti } from '../../../shared/firebase/firestore'
-import { trimiteMesajCasuta, urlAtasament, fisierBase64 } from '../../../shared/services/casuteService'
+import { getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos } from '../../../shared/firebase/firestore'
+import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv } from '../../../shared/services/casuteService'
 import { mesajEroare } from '../../../shared/utils/eroare'
 
 const MAX_ATAS = 3_000_000
@@ -38,6 +38,7 @@ export default function Comunicare() {
   const [doarNecitite, setDoarNecitite] = useState(false)
   const [clienti, setClienti] = useState([])
   const [compune, setCompune] = useState(null)
+  const [cos, setCos] = useState(false) // vizualizare Coș (doar administrator)
 
   const casuta = casute.find(c => c.id === casutaId) || null
 
@@ -61,12 +62,22 @@ export default function Comunicare() {
     catch (e) { if (!tacut) toast(mesajEroare(e, 'Încărcare mesaje'), 'error') }
     setIncarc(false)
   }
-  useEffect(() => { setSel(null); setMesaje([]); if (casutaId) { try { localStorage.setItem('comunicare_casuta', casutaId) } catch {} ; incarca() } }, [casutaId])
+  useEffect(() => { setCos(false); setSel(null); setMesaje([]); if (casutaId) { try { localStorage.setItem('comunicare_casuta', casutaId) } catch {} ; incarca() } }, [casutaId])
   useEffect(() => { // reîmprospătare automată cât timp pagina e deschisă
     if (!casutaId) return
     const t = setInterval(() => { if (!document.hidden) incarca(true) }, 60000)
     return () => clearInterval(t)
   }, [casutaId])
+
+  useEffect(() => { setSel(null) }, [cos])
+  const nrCos = useMemo(() => mesaje.filter(m => m.sters).length, [mesaje])
+  const ZILE_COS = 30
+  useEffect(() => { // golire automată: mesajele din coș de peste 30 de zile se șterg definitiv
+    if (!cos || !isAdmin || !casutaId) return
+    const lim = Date.now() - ZILE_COS * 86400000
+    if (!mesaje.some(m => m.sters && (m.stersLa?.seconds || 0) * 1000 < lim)) return
+    stergeDefinitiv({ actiune: 'expirate', casutaId }).then(() => incarca(true)).catch(() => {})
+  }, [cos, casutaId, mesaje.length])
 
   // adresă → nume client (legătură cu clienții aplicației)
   const clientDupaAdresa = useMemo(() => {
@@ -80,7 +91,7 @@ export default function Comunicare() {
 
   const conversatii = useMemo(() => {
     const g = new Map()
-    mesaje.forEach(m => { const k = m.conversatieId || m.id; (g.get(k) || g.set(k, []).get(k)).push(m) })
+    mesaje.filter(m => cos ? m.sters : !m.sters).forEach(m => { const k = m.conversatieId || m.id; (g.get(k) || g.set(k, []).get(k)).push(m) })
     const q = cauta.trim().toLowerCase()
     return [...g.entries()].map(([id, msgs]) => {
       const ultim = msgs[msgs.length - 1]
@@ -89,7 +100,7 @@ export default function Comunicare() {
       return { id, msgs, ultim, necitite, subiect: msgs[0].subiect || '(fără subiect)', alt, areAtas: msgs.some(x => (x.atasamente || []).length) }
     }).filter(c => (!doarNecitite || c.necitite > 0) && (!q || [c.subiect, c.alt?.adresa, c.alt?.nume, ...c.msgs.map(x => x.text)].join(' ').toLowerCase().includes(q)))
       .sort((a, b) => ms(b.ultim) - ms(a.ultim))
-  }, [mesaje, cauta, doarNecitite])
+  }, [mesaje, cauta, doarNecitite, cos])
   const conv = sel ? conversatii.find(c => c.id === sel) || null : null
 
   const deschide = async (c) => {
@@ -98,6 +109,28 @@ export default function Comunicare() {
     if (!noi.length) return
     setMesaje(l => l.map(m => noi.some(x => x.id === m.id) ? { ...m, citit: true } : m))
     try { await Promise.all(noi.map(m => marcheazaMesajCitit(m.id))) } catch (e) { console.warn('citit', e) }
+  }
+  const actiuneCos = async (ids, fn, ok) => {
+    try {
+      await fn(ids)
+      setMesaje(l => l.map(m => ids.includes(m.id) ? (ok === 'cos' ? { ...m, sters: true, stersLa: { seconds: Date.now() / 1000 }, citit: true } : { ...m, sters: false }) : m))
+      setSel(null)
+      toast(ok === 'cos' ? 'Mutat în Coș (se păstrează 30 de zile)' : 'Mesaj restaurat')
+    } catch (e) { toast(mesajEroare(e, 'Modificare mesaj'), 'error') }
+  }
+  const mutaCos = (ids) => actiuneCos(ids, mutaInCos, 'cos')
+  const restaureaza = (ids) => actiuneCos(ids, restaureazaDinCos, 'rest')
+  const stergeDef = async (ids) => {
+    if (!confirm(ids.length > 1 ? `Ștergi definitiv cele ${ids.length} mesaje? Nu se mai pot recupera.` : 'Ștergi definitiv mesajul? Nu se mai poate recupera.')) return
+    try {
+      await stergeDefinitiv({ ids })
+      setMesaje(l => l.filter(m => !ids.includes(m.id))); setSel(null); toast('Șters definitiv')
+    } catch (e) { toast(e.message, 'error') }
+  }
+  const golesteCos = async () => {
+    if (!confirm(`Golești Coșul (${nrCos} mesaje)? Nu se mai pot recupera.`)) return
+    try { await stergeDefinitiv({ actiune: 'goleste', casutaId }); setMesaje(l => l.filter(m => !m.sters)); setSel(null); toast('Coșul a fost golit') }
+    catch (e) { toast(e.message, 'error') }
   }
   const dupaTrimis = async (idMesaj) => {
     const l = await getMesajeCasuta(casutaId)
@@ -123,6 +156,7 @@ export default function Comunicare() {
   return (
     <>
       <Topbar title="Comunicare" subtitle={casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
+        {isAdmin && <button className={`btn ${cos ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCos(c => !c)} title="Coș"><i className="ti ti-trash" /> Coș{nrCos > 0 && ` (${nrCos})`}</button>}
         <button className="btn btn-ghost" onClick={() => incarca()} title="Reîncarcă"><i className="ti ti-refresh" /></button>
         <button className="btn btn-primary" onClick={() => setCompune({ catre: '', cc: '', subiect: '', text: '', fisiere: [] })} disabled={!casuta}><i className="ti ti-pencil-plus" /> Mesaj nou</button>
       </Topbar>
@@ -133,13 +167,20 @@ export default function Comunicare() {
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
               <div style={{ padding: 10, borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder="Caută în mesaje…" style={{ width: '100%' }} />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={doarNecitite} onChange={e => setDoarNecitite(e.target.checked)} /> Doar necitite
-                </label>
+                {cos ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--slate)' }}>
+                    <span style={{ flex: 1 }}>Coș · mesajele se șterg definitiv după 30 de zile</span>
+                    {nrCos > 0 && <button className="btn btn-danger btn-sm" onClick={golesteCos}>Golește</button>}
+                  </div>
+                ) : (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={doarNecitite} onChange={e => setDoarNecitite(e.target.checked)} /> Doar necitite
+                  </label>
+                )}
               </div>
               <div style={{ maxHeight: mobil ? 'none' : '70vh', overflowY: 'auto' }}>
                 {incarc ? <p style={{ padding: 16, color: 'var(--slate)' }}>Se încarcă…</p>
-                  : conversatii.length === 0 ? <p style={{ padding: 20, color: 'var(--slate)', textAlign: 'center', fontSize: 14 }}>{mesaje.length ? 'Niciun rezultat.' : 'Niciun mesaj încă.'}</p>
+                  : conversatii.length === 0 ? <p style={{ padding: 20, color: 'var(--slate)', textAlign: 'center', fontSize: 14 }}>{cos ? 'Coșul este gol.' : mesaje.length ? 'Niciun rezultat.' : 'Niciun mesaj încă.'}</p>
                   : conversatii.map(c => {
                     const client = c.alt?.adresa ? clientDupaAdresa.get(c.alt.adresa) : null
                     const activ = sel === c.id
@@ -167,7 +208,8 @@ export default function Comunicare() {
             </div>
           )}
           {arataFir && (
-            conv ? <Fir conv={conv} mobil={mobil} onInapoi={() => setSel(null)} casuta={casuta} client={conv.alt?.adresa ? clientDupaAdresa.get(conv.alt.adresa) : null} toast={toast} onTrimis={dupaTrimis} />
+            conv ? <Fir conv={conv} mobil={mobil} onInapoi={() => setSel(null)} casuta={casuta} client={conv.alt?.adresa ? clientDupaAdresa.get(conv.alt.adresa) : null} toast={toast} onTrimis={dupaTrimis}
+              cos={cos} isAdmin={isAdmin} onMutaCos={mutaCos} onRestaureaza={restaureaza} onStergeDef={stergeDef} />
               : <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}><i className="ti ti-mail-opened" style={{ fontSize: 36, color: 'var(--gold)' }} /><p style={{ marginTop: 8 }}>Alege o conversație din listă sau scrie un mesaj nou.</p></div>
           )}
         </div>
@@ -178,10 +220,11 @@ export default function Comunicare() {
 }
 
 // ── conversația deschisă + răspuns rapid ───────────────────────────────
-function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis }) {
+function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAdmin, onMutaCos, onRestaureaza, onStergeDef }) {
   const [text, setText] = useState('')
   const [fisiere, setFisiere] = useState([])
   const [trimite, setTrimite] = useState(false)
+  const [semn, setSemn] = useState(true)
   const sfarsit = useRef(null)
   useEffect(() => { setText(''); setFisiere([]) }, [conv.id])
   useEffect(() => { sfarsit.current?.scrollIntoView?.({ block: 'nearest' }) }, [conv.id, conv.msgs.length])
@@ -204,7 +247,7 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis }) {
     if (!tinta || !EMAIL_RE.test(tinta)) return toast('Nu am adresa destinatarului.', 'error')
     setTrimite(true)
     try {
-      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre: [tinta], subiect, text, raspundeLa: (ultimPrimit || conv.ultim).id, atasamente: fisiere })
+      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre: [tinta], subiect, text, raspundeLa: (ultimPrimit || conv.ultim).id, atasamente: fisiere, semnatura: semn })
       toast(r.avertisment || 'Mesajul a fost trimis'); setText(''); setFisiere([]); onTrimis(r.id)
     } catch (e) { toast(e.message, 'error') }
     setTrimite(false)
@@ -218,19 +261,26 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis }) {
           <div style={{ fontWeight: 700, color: 'var(--blue)', fontSize: 15, wordBreak: 'break-word' }}>{conv.subiect}</div>
           <div style={{ fontSize: 12, color: 'var(--slate)' }}>{numeP(conv.alt)} {conv.alt?.adresa && conv.alt.nume ? `<${conv.alt.adresa}>` : ''}{client && <span className="badge badge-blue" style={{ marginLeft: 6 }}>Client: {client}</span>}</div>
         </div>
+        {isAdmin && (cos ? (
+          <>
+            <button className="btn btn-ghost btn-sm" onClick={() => onRestaureaza(conv.msgs.map(m => m.id))}><i className="ti ti-arrow-back-up" /> Restaurează</button>
+            <button className="btn btn-danger btn-sm" onClick={() => onStergeDef(conv.msgs.map(m => m.id))}><i className="ti ti-trash-x" /> Șterge definitiv</button>
+          </>
+        ) : <button className="btn btn-ghost btn-sm" onClick={() => onMutaCos(conv.msgs.map(m => m.id))} title="Șterge conversația (merge în Coș)"><i className="ti ti-trash" /> Șterge</button>)}
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: mobil ? 'none' : '55vh', overflowY: 'auto' }}>
-        {conv.msgs.map(m => <Mesaj key={m.id} m={m} toast={toast} />)}
+        {conv.msgs.map(m => <Mesaj key={m.id} m={m} toast={toast} onSterge={isAdmin && conv.msgs.length > 1 ? () => (cos ? onStergeDef([m.id]) : onMutaCos([m.id])) : null} />)}
         <div ref={sfarsit} />
       </div>
-      <div style={{ padding: 14, borderTop: '1px solid var(--border)' }}>
+      {!cos && <div style={{ padding: 14, borderTop: '1px solid var(--border)' }}>
         <div style={{ fontSize: 12, color: 'var(--slate)', marginBottom: 6 }}>Răspunzi către <strong>{tinta || '—'}</strong>, de pe <strong>{casuta.adresa}</strong></div>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Scrie răspunsul…" style={{ width: '100%', resize: 'vertical' }} />
         <Fisiere fisiere={fisiere} setFisiere={setFisiere} adauga={adauga} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginTop: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer' }}><input type="checkbox" checked={semn} onChange={e => setSemn(e.target.checked)} /> Cu semnătură</label>
           <button className="btn btn-primary" onClick={raspunde} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -248,7 +298,7 @@ function Fisiere({ fisiere, setFisiere, adauga }) {
   )
 }
 
-function Mesaj({ m, toast }) {
+function Mesaj({ m, toast, onSterge }) {
   const [tot, setTot] = useState(false)
   const iesire = m.directie === 'out'
   const text = String(m.text || '')
@@ -262,6 +312,7 @@ function Mesaj({ m, toast }) {
         <strong style={{ fontSize: 13, color: 'var(--blue)' }}>{iesire ? `${numeP(m.de)}${m.trimisDe ? ` · ${m.trimisDe}` : ''}` : numeP(m.de)}</strong>
         {!iesire && m.de?.nume && <span style={{ fontSize: 12, color: 'var(--slate)' }}>{m.de.adresa}</span>}
         <span style={{ fontSize: 12, color: 'var(--slate)', marginLeft: 'auto' }}>{dataLunga(m)}</span>
+        {onSterge && <button className="btn btn-ghost btn-sm" onClick={onSterge} title="Șterge acest mesaj" style={{ padding: '0 6px' }}><i className="ti ti-trash" /></button>}
       </div>
       <div style={{ fontSize: 12, color: 'var(--slate)', marginBottom: 8 }}>Către: {(m.catre || []).map(numeP).join(', ') || '—'}{(m.cc || []).length > 0 && ` · Cc: ${m.cc.map(numeP).join(', ')}`}</div>
       <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>{lung ? text.slice(0, 1500) + '…' : text || '(fără text)'}</div>
@@ -280,6 +331,7 @@ function Mesaj({ m, toast }) {
 // ── mesaj nou ──────────────────────────────────────────────────────────
 function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
   const [trimite, setTrimite] = useState(false)
+  const [semn, setSemn] = useState(true)
   const set = (k, v) => setSt(s => ({ ...s, [k]: v }))
   const adauga = async (e) => {
     const lista = [...e.target.files]; e.target.value = ''
@@ -297,7 +349,7 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
     if (!st.text.trim()) return toast('Scrie mesajul.', 'error')
     setTrimite(true)
     try {
-      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre, cc, subiect: st.subiect.trim(), text: st.text, atasamente: st.fisiere })
+      const r = await trimiteMesajCasuta({ casutaId: casuta.id, catre, cc, subiect: st.subiect.trim(), text: st.text, atasamente: st.fisiere, semnatura: semn })
       toast(r.avertisment || 'Mesajul a fost trimis'); onTrimis(r.id)
     } catch (e) { toast(e.message, 'error') }
     setTrimite(false)
@@ -318,6 +370,7 @@ function Compune({ st, setSt, casuta, sugestii, toast, onTrimis }) {
           </div>
         </div>
         <div className="modal-footer">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer', marginRight: 'auto' }}><input type="checkbox" checked={semn} onChange={e => setSemn(e.target.checked)} /> Cu semnătură</label>
           <button className="btn btn-ghost" onClick={() => setSt(null)}>Anulează</button>
           <button className="btn btn-primary" onClick={trimiteMesaj} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
         </div>
