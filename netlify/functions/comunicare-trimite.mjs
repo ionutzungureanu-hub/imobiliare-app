@@ -6,6 +6,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { salveazaFisier } from './lib/stocare-facturi.mjs'
+import { semnaturaHtml, semnaturaText, logoDinDataUrl, SEMN_CID } from './lib/semnatura.mjs'
 
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
 const MAX_B64_TOTAL = 4_300_000
@@ -20,7 +21,7 @@ const init = () => {
 const curata = (s) => String(s || '').replace(/[\r\n<>"]/g, ' ').trim()
 const adrese = (v, max) => [...new Set((Array.isArray(v) ? v : []).map((a) => curata(a).toLowerCase()).filter((a) => EMAIL_RE.test(a)))].slice(0, max)
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const html = (t) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#2A2A30">${esc(t).replace(/\n/g, '<br>')}</div>`
+const html = (t, semn = '') => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#2A2A30">${esc(t).replace(/\n/g, '<br>')}${semn}</div>`
 const normSubiect = (s) => String(s || '').replace(/^\s*((re|fw|fwd|răspuns|raspuns)\s*:\s*)+/i, '').trim().toLowerCase().slice(0, 200)
 const numeFisierSigur = (n) => String(n || 'fisier').replace(/[^\w.\- ]+/g, '_').slice(0, 80)
 
@@ -70,14 +71,24 @@ export const handler = async (event) => {
     const r = await db.doc(`mesaje_email/${String(p.raspundeLa).replace(/\//g, '')}`).get()
     if (r.exists && r.data().casutaId === casuta.id) { reply = r.data(); conversatieId = reply.conversatieId }
   }
+  // Cartonaș de semnătură: datele persoanei (Administrare) + logo-ul adresei, inline în mesaj
+  let semnHtml = '', semnText = '', logoAtas = null
+  if (p.semnatura !== false) {
+    const semn = { nume: prof.data().nume || prof.data().username || '', ...(prof.data().semnatura || {}) }
+    const logo = logoDinDataUrl(casuta.logo)
+    semnHtml = semnaturaHtml({ semn, adresa: casuta.adresa, logoSrc: logo ? `cid:${SEMN_CID}` : '' })
+    semnText = semnaturaText({ semn, adresa: casuta.adresa })
+    if (logo) logoAtas = { filename: `logo.${logo.ext}`, content: logo.base64, content_type: logo.tip, content_id: SEMN_CID }
+  }
   const body = {
     from: `${curata(casuta.nume) || 'Rentis'} <${casuta.adresa}>`,
-    to, subject: subiect, html: html(text), text,
+    to, subject: subiect, html: html(text, semnHtml), text: text + semnText,
     reply_to: casuta.adresa,
     attachments: fisiere.map((a) => ({ filename: curata(a.nume).slice(0, 120), content: String(a.base64) })),
   }
   if (cc.length) body.cc = cc
   if (reply?.messageId) body.headers = { 'In-Reply-To': reply.messageId, References: [reply.inReplyTo, reply.messageId].filter(Boolean).join(' ') }
+  if (logoAtas) body.attachments.push(logoAtas)
   if (!body.attachments.length) delete body.attachments
 
   let idResend
@@ -100,7 +111,7 @@ export const handler = async (event) => {
       casutaId: casuta.id, conversatieId: conversatieId || id, directie: 'out',
       de: { nume: casuta.nume || '', adresa: casuta.adresa }, catre: to.map((a) => ({ nume: '', adresa: a })), cc: cc.map((a) => ({ nume: '', adresa: a })),
       subiect, subiectNorm: normSubiect(subiect), contraparte: to[0], text, messageId: '', resendId: idResend || '',
-      data: Timestamp.now(), atasamente, citit: true, trimisDe: caller.email || caller.uid,
+      data: Timestamp.now(), atasamente, citit: true, semnatura: p.semnatura !== false, trimisDe: caller.email || caller.uid,
     })))
   } catch (e) {
     console.error('comunicare-trimite (salvare):', e.message)

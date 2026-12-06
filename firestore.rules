@@ -237,8 +237,10 @@ service cloud.firestore {
     match /mesaje_email/{id} {
       allow read:   if isAdmin() || casutaAcc(resource.data.get('casutaId', null));
       allow create, delete: if false;
-      allow update: if (isAdmin() || casutaAcc(resource.data.get('casutaId', null)))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['citit']);
+      allow update: if ((isAdmin() || casutaAcc(resource.data.get('casutaId', null)))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['citit']))
+        // Coș: doar administratorul pune / scoate mesaje (ștergerea definitivă se face prin funcția server)
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['citit', 'sters', 'stersLa']));
     }
 
     // ══ Configurări comune ═══════════════════════════════════
