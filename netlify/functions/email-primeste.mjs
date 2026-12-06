@@ -75,7 +75,7 @@ async function primesteInCasuta(db, casuta, email, raw) {
   const messageId = String(email.messageId || '').trim()
   const id = 'in_' + createHash('sha1').update(messageId || raw).digest('hex').slice(0, 24)
   const ref = db.collection('mesaje_email').doc(id)
-  if ((await ref.get()).exists) return { duplicat: true }
+  if ((await ref.get()).exists) return { duplicat: true, id }
   const subiect = String(email.subject || '(fără subiect)').slice(0, 300)
   const de = pers(email.from)
   const subiectNorm = normSubiect(subiect)
@@ -109,7 +109,7 @@ async function primesteInCasuta(db, casuta, email, raw) {
     })),
     data, primitLa: FieldValue.serverTimestamp(),
   })
-  return { ok: true }
+  return { ok: true, id }
 }
 
 export const handler = async (event) => {
@@ -127,6 +127,11 @@ export const handler = async (event) => {
   const id = 'em_' + createHash('sha1').update(String(email.messageId || raw)).digest('hex').slice(0, 24)
   const meta = { gmailMessageId: id, contGmail: CONT, sursa: 'email-direct' }
 
+  let idComunicare = null
+  const marcheazaFactura = async () => { // eticheta „Factură preluată” pe mesajul din Comunicare
+    if (idComunicare) try { await initDb().doc(`mesaje_email/${idComunicare}`).update({ facturaPreluata: true }) } catch (e) { console.error('email-primeste (eticheta):', e.message) }
+  }
+
   try {
     // Adresă de comunicare? (office@ etc.) → mesajul merge în Comunicare, nu în facturi
     const catre = String(h['x-rentis-to'] || '').toLowerCase().trim()
@@ -136,9 +141,14 @@ export const handler = async (event) => {
         const g = await initDb().collection('casute').where('adresa', '==', catre).limit(1).get()
         if (!g.empty && g.docs[0].data().activ !== false) casuta = { id: g.docs[0].id, ...g.docs[0].data() }
       } catch (e) { console.error('email-primeste (casute):', e.message) }
-      if (casuta) {
+      if (casuta && catre !== CONT) {
         const r = await primesteInCasuta(initDb(), casuta, email, raw)
         return json(200, { ...r, casuta: casuta.id })
+      }
+      // utilitati@ este și adresă de Comunicare (dacă a fost adăugată în Administrare): mesajul se păstrează acolo,
+      // iar fluxul facturilor continuă neschimbat. O eroare la salvarea în Comunicare nu oprește facturile.
+      if (casuta) {
+        try { idComunicare = (await primesteInCasuta(initDb(), casuta, email, raw)).id } catch (e) { console.error('email-primeste (utilitati in comunicare):', e.message) }
       }
     }
     const cfg = await setari()
@@ -170,10 +180,12 @@ export const handler = async (event) => {
         contGmail: CONT,
         contextEmail: subiect + '\n' + corp.slice(0, 200),
       })))
+      await marcheazaFactura()
       return json(202, { ok: true, pdf: bune.length, prea_mari: pdfuri.length - bune.length })
     }
     if (corp.length < 40) return json(200, { ignorat: 'text prea scurt' })
     await trimite({ text: `Subiect: ${subiect}\nData mesaj: ${email.date || ''}\n\n${corp}`, subiect, gmailMessageId: id, contGmail: CONT })
+    await marcheazaFactura()
     return json(202, { ok: true, text: true })
   } catch (e) {
     console.error('email-primeste:', e.message)

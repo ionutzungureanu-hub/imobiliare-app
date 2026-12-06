@@ -206,6 +206,7 @@ export default function Comunicare() {
                           {c.areAtas && <i className="ti ti-paperclip" />}
                           {c.msgs.length > 1 && <span>{c.msgs.length}</span>}
                           {client && <span className="badge badge-blue" style={{ fontSize: 10 }}>{client}</span>}
+                          {c.msgs.some(x => x.facturaPreluata) && <span className="badge badge-green" style={{ fontSize: 10 }}>Factură</span>}
                         </div>
                       </button>
                     )
@@ -328,6 +329,7 @@ function Mesaj({ m, toast, onSterge }) {
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 6 }}>
         <strong style={{ fontSize: 13, color: 'var(--blue)' }}>{iesire ? `${numeP(m.de)}${m.trimisDe ? ` · ${m.trimisDe}` : ''}` : numeP(m.de)}</strong>
         {!iesire && m.de?.nume && <span style={{ fontSize: 12, color: 'var(--slate)' }}>{m.de.adresa}</span>}
+        {m.facturaPreluata && <span className="badge badge-green" style={{ fontSize: 11 }}><i className="ti ti-receipt" /> Factură preluată</span>}
         <span style={{ fontSize: 12, color: 'var(--slate)', marginLeft: 'auto' }}>{dataLunga(m)}</span>
         {onSterge && <button className="btn btn-ghost btn-sm" onClick={onSterge} title="Șterge acest mesaj" style={{ padding: '0 6px' }}><i className="ti ti-trash" /></button>}
       </div>
