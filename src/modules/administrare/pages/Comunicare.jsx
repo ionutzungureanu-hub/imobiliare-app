@@ -14,7 +14,9 @@ const useMobil = () => {
   useEffect(() => { const h = () => setM(window.innerWidth <= 768); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h) }, [])
   return m
 }
-const ms = (m) => (m?.data?.seconds || 0) * 1000
+// mesajele mai vechi au data salvată ca obiect {_seconds}; cele noi ca Timestamp
+const sec = (t) => t?.seconds ?? t?._seconds ?? 0
+const ms = (m) => sec(m?.data) * 1000
 const dataLunga = (m) => new Date(ms(m)).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const dataScurta = (m) => {
   const d = new Date(ms(m)), azi = new Date()
@@ -75,7 +77,7 @@ export default function Comunicare() {
   useEffect(() => { // golire automată: mesajele din coș de peste 30 de zile se șterg definitiv
     if (!cos || !isAdmin || !casutaId) return
     const lim = Date.now() - ZILE_COS * 86400000
-    if (!mesaje.some(m => m.sters && (m.stersLa?.seconds || 0) * 1000 < lim)) return
+    if (!mesaje.some(m => m.sters && sec(m.stersLa) * 1000 < lim)) return
     stergeDefinitiv({ actiune: 'expirate', casutaId }).then(() => incarca(true)).catch(() => {})
   }, [cos, casutaId, mesaje.length])
 

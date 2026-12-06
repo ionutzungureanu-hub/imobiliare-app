@@ -99,12 +99,16 @@ async function primesteInCasuta(db, casuta, email, raw) {
   }
   let data = Timestamp.now()
   try { if (email.date && !isNaN(new Date(email.date))) data = Timestamp.fromDate(new Date(email.date)) } catch {}
-  await ref.create(JSON.parse(JSON.stringify({
-    casutaId: casuta.id, conversatieId: conversatieId || id, directie: 'in', de,
-    catre: (email.to || []).map(pers), cc: (email.cc || []).map(pers),
-    subiect, subiectNorm, contraparte: de.adresa, text: textLiber(email), messageId, inReplyTo: String(email.inReplyTo || ''),
-    data, primitLa: FieldValue.serverTimestamp(), atasamente, citit: false,
-  })))
+  // Timestamp / serverTimestamp se adaugă DUPĂ curățarea JSON (altfel s-ar salva ca simple obiecte, nu ca date)
+  await ref.create({
+    ...JSON.parse(JSON.stringify({
+      casutaId: casuta.id, conversatieId: conversatieId || id, directie: 'in', de,
+      catre: (email.to || []).map(pers), cc: (email.cc || []).map(pers),
+      subiect, subiectNorm, contraparte: de.adresa, text: textLiber(email), messageId, inReplyTo: String(email.inReplyTo || ''),
+      atasamente, citit: false,
+    })),
+    data, primitLa: FieldValue.serverTimestamp(),
+  })
   return { ok: true }
 }
 
