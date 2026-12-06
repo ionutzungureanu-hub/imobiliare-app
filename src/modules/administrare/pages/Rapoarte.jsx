@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import {
@@ -184,8 +185,7 @@ export default function Rapoarte() {
 
       <div className="content">
         {/* Tab-uri */}
-        <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
-          {[
+        <Taburi activ={tab} onSchimba={setTab} taburi={[
             { key: 'client',  icon: 'ti-user',    label: 'Per client' },
             { key: 'general', icon: 'ti-users',   label: 'General toți clienții' },
             { key: 'imobil',  icon: 'ti-building', label: 'Consum pe imobil' },
@@ -193,17 +193,7 @@ export default function Rapoarte() {
             { key: 'portofoliu', icon: 'ti-chart-pie', label: 'Portofoliu' },
             { key: 'utilitati', icon: 'ti-bolt', label: 'Istoric utilități' },
             { key: 'refacturare', icon: 'ti-scale', label: 'Plătit / refacturat' },
-          ].map(t => (
-            <button key={t.key} onClick={() => setTab(t.key)} style={{
-              padding: '9px 20px', fontSize: 13, fontWeight: 500, border: 'none', background: 'none',
-              cursor: 'pointer', borderBottom: `2px solid ${tab === t.key ? 'var(--blue)' : 'transparent'}`,
-              color: tab === t.key ? 'var(--blue)' : 'var(--slate)', marginBottom: -1,
-              display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit'
-            }}>
-              <i className={`ti ${t.icon}`} /> {t.label}
-            </button>
-          ))}
-        </div>
+        ]} />
 
         {tab === 'venituri' && <RaportVenituri />}
         {tab === 'portofoliu' && <RaportPortofoliu />}

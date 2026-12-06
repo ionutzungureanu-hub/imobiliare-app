@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { useMeniu } from '../../../shared/context/MeniuContext'
@@ -105,14 +106,7 @@ export default function AdministrareMeniu() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid var(--border)', marginBottom: 18 }}>
-          {[['standard', 'Meniu standard'], ['persoane', 'Excepții pe persoană']].map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} style={{
-              background: 'none', border: 'none', padding: '0 0 10px', cursor: 'pointer', fontWeight: tab === k ? 700 : 500,
-              color: tab === k ? 'var(--blue)' : 'var(--slate)', borderBottom: tab === k ? '2px solid var(--gold)' : '2px solid transparent',
-            }}>{l}</button>
-          ))}
-        </div>
+        <Taburi activ={tab} onSchimba={setTab} taburi={[{ key: 'standard', label: 'Meniu standard' }, { key: 'persoane', label: 'Excepții pe persoană' }]} />
 
         {tab === 'standard' ? (
           <div className="card">

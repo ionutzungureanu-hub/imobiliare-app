@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Topbar from '../../../shared/components/Topbar'
+import Taburi from '../../../shared/components/Taburi'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
@@ -132,14 +133,7 @@ export default function PortalChiriasi() {
       )}
 
       <div className="content">
-        <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid var(--border)', marginBottom: 18 }}>
-          {[['linkuri', 'Linkuri spații'], ['istoric', `Istoric trimiteri (${istoric.length})`]].map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} style={{
-              background: 'none', border: 'none', padding: '0 0 10px', cursor: 'pointer', fontWeight: tab === k ? 700 : 500,
-              color: tab === k ? 'var(--blue)' : 'var(--slate)', borderBottom: tab === k ? '2px solid var(--gold)' : '2px solid transparent',
-            }}>{l}</button>
-          ))}
-        </div>
+        <Taburi activ={tab} onSchimba={setTab} taburi={[{ key: 'linkuri', icon: 'ti-link', label: 'Linkuri spații' }, { key: 'istoric', icon: 'ti-history', label: `Istoric trimiteri (${istoric.length})` }]} />
 
         {loading ? <SceletTabel /> : tab === 'linkuri' ? (
           <>
