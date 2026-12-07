@@ -257,6 +257,7 @@ export default function ClientDetail() {
         </Sectiune>
 
         <Sectiune icon="ti-messages" titlu="Conversație și note" nr={conversatie.length} deschisImplicit={conversatie.length > 0}>
+          <div style={{ marginBottom: 10 }}><button className="btn btn-ghost btn-sm" onClick={() => navigate('/comunicare-clienti', { state: { id } })}><i className="ti ti-messages" /> Toată comunicarea (e-mailuri, portal, trimiteri)</button></div>
           {conversatie.length === 0 ? (
             <div style={{ color: 'var(--slate)', fontSize: 13, marginBottom: 10 }}>Nicio comunicare înregistrată încă.</div>
           ) : (

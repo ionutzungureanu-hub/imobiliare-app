@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
@@ -45,6 +46,12 @@ export default function Comunicare() {
   const [clienti, setClienti] = useState([])
   const [compune, setCompune] = useState(null)
   const [cos, setCos] = useState(false) // vizualizare Coș (doar administrator)
+  const loc = useLocation(), navigate = useNavigate()
+  // „Mesaj nou” venit din Comunicare → Clienți / Furnizori: destinatarul vine precompletat
+  useEffect(() => {
+    const catre = loc.state?.catre
+    if (catre && casutaId) { setCompune({ catre, cc: '', subiect: '', text: '', fisiere: [] }); navigate('/comunicare', { replace: true, state: null }) }
+  }, [casutaId, loc.state])
 
   const casuta = casute.find(c => c.id === casutaId) || null
 

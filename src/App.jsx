@@ -32,6 +32,7 @@ const LocuriConsum = lazy(() => import('./modules/administrare/pages/LocuriConsu
 const FacturiUtilitati = lazy(() => import('./modules/administrare/pages/FacturiUtilitati'))
 const FisaLunii = lazy(() => import('./modules/administrare/pages/FisaLunii'))
 const Furnizori = lazy(() => import('./modules/administrare/pages/Furnizori'))
+const Conversatii = lazy(() => import('./modules/administrare/pages/Conversatii'))
 const Firme = lazy(() => import('./modules/administrare/pages/Firme'))
 const PaginaDePrimit = lazy(() => import('./modules/administrare/pages/DateUtilitati').then(m => ({ default: m.PaginaDePrimit })))
 const PaginaDePlatit = lazy(() => import('./modules/administrare/pages/DateUtilitati').then(m => ({ default: m.PaginaDePlatit })))
@@ -122,6 +123,8 @@ export default function App() {
               <Route path="cartonas"         element={<Garda k="cartonas"><CartonasSetari /></Garda>} />
               <Route path="facturi-test"     element={<Garda k="facturi_test"><FacturiTest /></Garda>} />
               <Route path="audit"            element={<Garda k="audit"><IstoricModificari /></Garda>} />
+              <Route path="comunicare-clienti"   element={<Garda k="conv_clienti"><Conversatii tip="clienti" /></Garda>} />
+              <Route path="comunicare-furnizori" element={<Garda k="conv_furnizori"><Conversatii tip="furnizori" /></Garda>} />
               <Route path="firme"            element={<Garda k="firme"><Firme /></Garda>} />
               <Route path="entitati"         element={<Navigate to="/firme?tab=date" replace />} />
               <Route path="de-primit"        element={<Garda k="de_primit"><PaginaDePrimit /></Garda>} />

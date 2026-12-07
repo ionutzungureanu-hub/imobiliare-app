@@ -172,6 +172,13 @@ export const getNoteClient = async (clientId) => {
   return (await scoped('note', [where('clientId', '==', clientId)])).sort((a, b) => (b.creatLa?.seconds || 0) - (a.creatLa?.seconds || 0))
 }
 
+// Note interne despre un furnizor (vizibile oricui are acces la cel puțin un imobil)
+export const getNoteFurnizor = async (furnizorId) =>
+  _map(await getDocs(query(collection(db, 'note_furnizori'), where('furnizorId', '==', furnizorId))))
+    .sort((a, b) => (b.creatLa?.seconds || 0) - (a.creatLa?.seconds || 0))
+export const addNotaFurnizor = (furnizorId, text, autor) =>
+  addDoc(collection(db, 'note_furnizori'), { furnizorId, text, autor, creatLa: serverTimestamp() })
+
 export const addNota = async (clientId, text, autor) => {
   return await addDoc(collection(db, 'note'), {
     ...(await cuImobil({ clientId })),

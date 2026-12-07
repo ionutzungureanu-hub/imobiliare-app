@@ -160,6 +160,8 @@ service cloud.firestore {
     }
     match /note/{id}              { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
     match /emailuri/{id}          { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
+    // Note interne despre furnizori (furnizorii nu aparțin unui imobil): citește / adaugă oricine are acces, șterge administratorul
+    match /note_furnizori/{id}    { allow read, create: if canAny(); allow delete: if isAdmin(); }
     match /comunicari/{id}        { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
 
     // ══ Clienți ══════════════════════════════════════════════

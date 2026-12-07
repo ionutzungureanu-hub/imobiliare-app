@@ -200,7 +200,7 @@ function getPageTitle(path) {
   const map = {
     '/dashboard': 'Dashboard', '/clienti': 'Lista clienți',
     '/spatii': 'Imobile și spații', '/utilitati': 'Utilități',
-    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/de-primit': 'De primit', '/de-platit': 'De plătit', '/firme': 'Firme', '/locuri-consum': 'Locuri de consum', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
+    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/de-primit': 'De primit', '/de-platit': 'De plătit', '/firme': 'Firme', '/comunicare-clienti': 'Comunicare clienți', '/comunicare-furnizori': 'Comunicare furnizori', '/locuri-consum': 'Locuri de consum', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
     '/nota-calcul': 'Notă de calcul',
     '/validare-indexuri': 'Validare indexuri',
     '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',
