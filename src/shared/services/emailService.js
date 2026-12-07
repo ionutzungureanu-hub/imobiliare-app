@@ -3,7 +3,7 @@ import { trimiteMesajCasuta } from './casuteService'
 
 // Mesajele către clienți (facturi, note de calcul) pleacă din Comunicare, de pe adresa facturari@rentis.ro,
 // cu logo și semnătură, și rămân în istoricul adresei. Adresa se configurează în Administrare → Adrese e-mail.
-export const ADRESA_FACTURARI = 'facturari@rentis.ro'
+const ADRESA_FACTURARI = 'facturari@rentis.ro'
 
 async function dinFacturari({ toEmail, subiect, text }) {
   const casute = await getCasute()

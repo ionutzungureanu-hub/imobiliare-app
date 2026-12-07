@@ -11,24 +11,16 @@ const VARS_REQUIRED = [
   { key: 'VITE_FIREBASE_APP_ID',             label: 'Firebase App ID',             grup: 'Firebase' },
 ]
 
-const VARS_OPTIONAL = [
-]
-
 function checkVars() {
   const missing  = VARS_REQUIRED.filter(v => !import.meta.env[v.key])
-  const optional = VARS_OPTIONAL.filter(v => !import.meta.env[v.key])
-  return { missing, optional, ok: missing.length === 0 }
+  return { missing, ok: missing.length === 0 }
 }
 
 export default function EnvCheck({ children }) {
-  const { missing, optional, ok } = checkVars()
+  const { missing, ok } = checkVars()
 
   if (ok) {
     // Toate variabilele obligatorii sunt prezente — pornește normal
-    // Dacă există variabile opționale lipsă, afișează doar un avertisment mic în consolă
-    if (optional.length > 0) {
-      console.warn('[Rentis] Variabile opționale lipsă (funcționalitate redusă):', optional.map(v => v.key).join(', '))
-    }
     return children
   }
 
@@ -102,22 +94,6 @@ export default function EnvCheck({ children }) {
             </div>
           ))}
         </div>
-
-        {/* Variabile opționale lipsă */}
-        {optional.length > 0 && (
-          <div style={{ background: '#2A2A30', borderRadius: 12, padding: 20, border: '1px solid #2A2A30', opacity: 0.8 }}>
-            <div style={{ color: '#9A978C', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 10 }}>
-              Variabile opționale lipsă (funcționalitate redusă)
-            </div>
-            {optional.map(v => (
-              <div key={v.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span style={{ color: '#B8975A', fontSize: 14 }}>⚠</span>
-                <code style={{ color: '#9A978C', fontSize: 12 }}>{v.key}</code>
-                <span style={{ color: '#4A4A50', fontSize: 11 }}>— afectează: {v.functie}</span>
-              </div>
-            ))}
-          </div>
-        )}
 
         {/* Footer */}
         <div style={{ textAlign: 'center', marginTop: 24, color: '#2A2A30', fontSize: 12 }}>

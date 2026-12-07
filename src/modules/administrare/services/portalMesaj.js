@@ -5,7 +5,7 @@ export const MESAJ_IMPLICIT = 'Bună ziua! Vă rog să trimiteți indexurile con
 export const numeContor = (c) => c.denumire || c.tip || 'Contor'
 
 // Contoarele cerute chiriașului: cele din instantaneul portalului, filtrate după bife.
-export const contoareActive = (p) =>
+const contoareActive = (p) =>
   (p?.contoare || []).filter(c => (p.utilitatiActive ? p.utilitatiActive.includes(numeContor(c)) : true))
 
 export const mesajPortal = (p, url) => {

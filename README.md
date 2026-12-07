@@ -1,99 +1,44 @@
-# Rentis — Intelligent Property Management
+# Rentis
 
-Aplicație web pentru gestionarea facturilor de chirie și utilități, cu integrare FGO, EmailJS și Firebase.
+Aplicație internă pentru administrarea proprietăților: clienți și contracte, facturare (FGO), utilități, facturi primite de la furnizori, plăți, documente și comunicare pe e-mail.
 
 ## Stack
 
-- **React + Vite** — frontend
-- **Firebase Auth** — autentificare utilizatori (2-5 persoane)
-- **Firestore** — stocare clienți, emailuri trimise, note conversații
-- **EmailJS** — trimitere emailuri din `kado.excelsior@yahoo.com`
-- **FGO API** — emitere facturi + listare facturi furnizori
-- **Netlify** — hosting + deploy automat din GitHub
+- **React 18 + Vite 5** — frontend
+- **Firebase** — Auth, Firestore, Storage
+- **Netlify** — hosting și funcții server (`netlify/functions`); deploy automat din `main`
+- **Cloudflare** — DNS și Email Routing pentru `rentis.ro`; Email Worker (`cloudflare/email-worker.js`)
+- **Resend** — trimiterea e-mailurilor din aplicație
+- **FGO** — emiterea facturilor (configurat în aplicație)
 
-## Funcționalități
+## Fluxuri principale
 
-- **Dashboard** — situație generală: de încasat, încasat, furnizori neachitați
-- **Clienți** — gestionare chiriași cu date contact, WhatsApp, email, telefon
-- **Conversație per client** — istoric emailuri trimise + note interne
-- **Emite factură** — chirie / utilități / mixt, cu prefill date client, trimitere FGO + email automat
-- **Facturi emise** — listare cu filtre, sincronizare din FGO
-- **Facturi furnizori** — import din FGO/SPV ANAF
+- **Facturi de la furnizori:** furnizorii trimit la `utilitati@rentis.ro` → Cloudflare Email Worker → `email-primeste` → coadă de extragere (PDF → date) → Facturi utilități. Detalii în `FACTURI_EMAIL.md`.
+- **Comunicare:** adresele `@rentis.ro` (office@, utilitati@, facturari@ …) se adaugă din Administrare → Adrese e-mail, cu drepturi de vizualizare pe persoană. Mesajele primite ajung prin același Worker; cele trimise pleacă prin Resend, cu semnătură și logo.
+- **Furnizori:** locurile de consum sunt sursa unică (furnizor + imobil + cod + frecvență + plătitor); vederile „De primit” și „De plătit” se calculează din ele.
+- **Arhivă documente:** documente pe client, imobil, firmă emitentă și furnizor; pot fi atașate în mesaje, iar atașamentele primite se pot salva în arhivă.
 
 ## Setup local
 
 ```bash
-cp .env.example .env
-# Completează valorile în .env
+cp .env.example .env   # completează valorile Firebase
 npm install
 npm run dev
+npm test               # teste pentru extragere și fișa PDF
 ```
 
 ## Variabile de mediu
 
-```env
-# Firebase
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
+Vezi `.env.example`. Variabilele `VITE_*` sunt pentru aplicație; cele pentru funcțiile server (Firebase Admin, `FACTURI_SECRET`, `RESEND_API_KEY`, `ANTHROPIC_API_KEY`) se setează doar în Netlify.
 
-# EmailJS
-VITE_EMAILJS_SERVICE_ID=
-VITE_EMAILJS_TEMPLATE_FACTURA=
-VITE_EMAILJS_TEMPLATE_MESAJ=
-VITE_EMAILJS_PUBLIC_KEY=
+## Deploy
 
-# FGO
-VITE_FGO_TOKEN=
-VITE_FGO_CIF=
-VITE_FGO_SERIE=FC
-VITE_FGO_ENV=test   # sau prod
-```
+1. Se lucrează pe ramuri; PR spre `main`.
+2. Netlify construiește (`npm run build`, publish `dist`) și publică automat după merge.
+3. Regulile Firebase se publică manual din consolă: `firestore.rules` (Firestore → Rules) și `storage.rules` (Storage → Rules).
 
-## Deploy Netlify
+## Fișiere utile
 
-1. Push pe GitHub
-2. Netlify → Add new site → Import from GitHub
-3. Build command: `npm run build`
-4. Publish directory: `dist`
-5. Adaugă variabilele de mediu în Site configuration → Environment variables
-6. Deploy!
-
-## Firebase setup
-
-1. Creează proiect la console.firebase.google.com
-2. Activează Authentication → Email/Password
-3. Adaugă utilizatorii manual din consolă Firebase
-4. Activează Firestore Database
-5. Reguli Firestore (în consolă):
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-    match /{doc=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
-
-## EmailJS setup
-
-1. Cont gratuit la emailjs.com (200 emailuri/lună)
-2. Adaugă Service → Yahoo Mail cu `kado.excelsior@yahoo.com`
-3. Creează template `template_factura` cu variabilele:
-   - `{{to_email}}`, `{{to_name}}`, `{{nr_factura}}`, `{{suma}}`, `{{scadenta}}`, `{{observatii}}`
-4. Creează template `template_mesaj` cu variabilele:
-   - `{{to_email}}`, `{{to_name}}`, `{{subiect}}`, `{{mesaj}}`
-5. Copiază Service ID, Template IDs și Public Key în .env
-
-## FGO API
-
-- Token: FGO → Setări → Utilizatori → Adaugă user API
-- Documentație: https://api.fgo.ro/v1/testing.html
-- Test: https://api-testuat.fgo.ro/v1
-- Producție: https://api.fgo.ro/v1
+- `FACTURI_EMAIL.md` — recepția facturilor și Comunicare (Cloudflare + Resend)
+- `FACTURI_GMAIL.md`, `apps-script/` — traseul vechi prin Gmail, păstrat cât timp rulează în paralel
+- `CARTONAS.md` — cartonașul lunar de consumuri
