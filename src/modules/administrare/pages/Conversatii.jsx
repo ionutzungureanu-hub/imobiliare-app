@@ -22,10 +22,10 @@ const domeniu = (a) => a.split('@')[1] || ''
 const ICON = { 'email-in': 'ti-mail-down', 'email-out': 'ti-mail-forward', trimis: 'ti-send', sarcina: 'ti-checklist', portal: 'ti-gauge', factura: 'ti-file-invoice', nota: 'ti-pencil' }
 const ETICHETA = { 'email-in': 'E-mail primit', 'email-out': 'E-mail trimis', trimis: 'Trimis din aplicație', sarcina: 'Sarcină', portal: 'Din portal', factura: 'Factură', nota: 'Notă internă' }
 
-export default function Conversatii({ tip }) {
+export default function Conversatii({ tip, incorporat = false, idInitial = null }) {
   const toast = useToast()
   const navigate = useNavigate()
-  const idDorit = useLocation().state?.id
+  const idDorit = idInitial || useLocation().state?.id
   const { user } = useAuth()
   const clienti = tip === 'clienti'
   const [entitati, setEntitati] = useState([])
@@ -181,12 +181,12 @@ export default function Conversatii({ tip }) {
     </div>
   )
 
+  const corp = mobil ? (sel ? panou : lista) : <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>{lista}{panou}</div>
+  if (incorporat) return corp // folosit în pagina E-mail (filele Clienți / Furnizori)
   return (
     <>
       <Topbar title={clienti ? 'Comunicare cu clienții' : 'Comunicare cu furnizorii'} subtitle="E-mailuri, trimiteri, portal, facturi și note într-un singur loc" />
-      <div className="content">
-        {mobil ? (sel ? panou : lista) : <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, alignItems: 'start' }}>{lista}{panou}</div>}
-      </div>
+      <div className="content">{corp}</div>
     </>
   )
 }
