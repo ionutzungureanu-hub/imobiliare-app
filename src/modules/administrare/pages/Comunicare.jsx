@@ -147,7 +147,7 @@ export default function Comunicare() {
 
   if (!incarc && !casute.length) return (
     <>
-      <Topbar title="Comunicare" subtitle="Mesaje primite și trimise" />
+      <Topbar title="E-mail" subtitle="Mesaje primite și trimise" />
       <div className="content"><div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--slate)' }}>
         <i className="ti ti-mail-off" style={{ fontSize: 36, color: 'var(--gold)' }} />
         <p style={{ margin: '8px 0 0' }}>{isAdmin ? 'Nicio adresă configurată. Adaug-o din Administrare → Adrese e-mail.' : 'Nu ai drept pe nicio adresă de e-mail.'}</p>
@@ -161,7 +161,7 @@ export default function Comunicare() {
 
   return (
     <>
-      <Topbar title="Comunicare" subtitle={casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
+      <Topbar title="E-mail" subtitle={casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
         {isAdmin && <button className={`btn ${cos ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCos(c => !c)} title="Coș"><i className="ti ti-trash" /> Coș{nrCos > 0 && ` (${nrCos})`}</button>}
         <button className="btn btn-ghost" onClick={() => incarca()} title="Reîncarcă"><i className="ti ti-refresh" /></button>
         <button className="btn btn-primary" onClick={() => setCompune({ catre: '', cc: '', subiect: '', text: '', fisiere: [] })} disabled={!casuta}><i className="ti ti-pencil-plus" /> Mesaj nou</button>
