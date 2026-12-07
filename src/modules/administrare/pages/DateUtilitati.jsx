@@ -24,22 +24,22 @@ function useDate() {
   return { ...d, imobile, incarca }
 }
 
-export function PaginaDePrimit() {
+export function PaginaDePrimit({ incorporat = false } = {}) {
   const { locuri, facturi, imobile, incarc } = useDate()
   return (
     <>
-      <Topbar title="De primit" subtitle="Ce facturi trebuie să primești în fiecare lună și ce lipsește" />
-      <div className="content">{incarc ? <div className="empty"><p>Se încarcă…</p></div> : <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}</div>
+      {!incorporat && <Topbar title="De primit" subtitle="Ce facturi trebuie să primești în fiecare lună și ce lipsește" />}
+      <div className={incorporat ? undefined : 'content'}>{incarc ? <div className="empty"><p>Se încarcă…</p></div> : <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}</div>
     </>
   )
 }
 
-export function PaginaDePlatit() {
+export function PaginaDePlatit({ incorporat = false } = {}) {
   const { furnizori, locuri, facturi, imobile, incarc, incarca } = useDate()
   return (
     <>
-      <Topbar title="De plătit" subtitle="Facturile neplătite, pe cine plătește, și plățile făcute" />
-      <div className="content">
+      {!incorporat && <Topbar title="De plătit" subtitle="Facturile neplătite, pe cine plătește, și plățile făcute" />}
+      <div className={incorporat ? undefined : 'content'}>
         {incarc ? <div className="empty"><p>Se încarcă…</p></div>
           : <DePlatit facturi={facturi} locuri={locuri} imobile={imobile} onSchimbat={incarca}
               contPlata={(f) => furnizori.find(x => seMatchFurnizor(x.nume, f.furnizor))?.contPlata || ''} />}

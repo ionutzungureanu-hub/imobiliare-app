@@ -37,7 +37,7 @@ const linii = (a) => (a || []).join('\n')
 const dinLinii = (t) => String(t || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)
 const deVerificat = (f) => f.validare?.stare !== 'OK'
 
-export default function FacturiUtilitati() {
+export default function FacturiUtilitati({ incorporat = false } = {}) {
   const toast = useToast()
   const { isAdmin } = useAuth()
   const { imobile, spatii } = useImobile()
@@ -195,10 +195,11 @@ export default function FacturiUtilitati() {
 
   return (
     <>
-      <Topbar title="Facturi utilități (e-mail)" subtitle="Facturi primite pe e-mail, citite automat și validate">
+      {!incorporat && <Topbar title="Facturi utilități" subtitle="Facturi primite pe e-mail, citite automat și validate">
         <button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button>
-      </Topbar>
-      <div className="content">
+      </Topbar>}
+      <div className={incorporat ? undefined : 'content'}>
+        {incorporat && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button></div>}
         {isAdmin && (
           <div className="card" style={{ marginBottom: 16, padding: 16 }}>
             <div style={{ fontWeight: 600, marginBottom: 8 }}><i className="ti ti-mail-down" /> Importă facturi din e-mail</div>

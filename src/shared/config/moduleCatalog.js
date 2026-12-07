@@ -4,7 +4,7 @@
 // badge = 'indexuri' | 'cereri' | 'comunicare' (număr afișat lângă link)
 // fix = nu poate fi ascuns · adminOnly = doar administratorul general · inMeniu:false = nu apare ca link în meniu
 // „Comunicare” și „Firme” apar și celor care nu sunt administratori doar dacă au acces la cel puțin o adresă / firmă (vezi MeniuContext)
-export const SECTIUNI = ['Acasă', 'Clienți', 'Imobile', 'Utilități', 'Firme', 'Comunicare', 'Rapoarte', 'Arhivă documente', 'Administrare']
+export const SECTIUNI = ['Acasă', 'Clienți', 'Imobile', 'Furnizori', 'Firme', 'Comunicare', 'Rapoarte', 'Arhivă documente', 'Administrare']
 
 export const MODULE = [
   { key: 'dashboard',   to: '/dashboard',          paths: ['/dashboard'], icon: 'ti-layout-dashboard', label: 'Dashboard', scurt: 'Acasă', section: 'Acasă', fix: true, def: { d: true, m: true, h: true } },
@@ -21,11 +21,9 @@ export const MODULE = [
   { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
 
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-truck-delivery', label: 'Furnizori', section: 'Administrare', adminOnly: true, def: { d: true, m: false, h: false } },
-  { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Utilități', def: { d: true, m: false, h: false } },
-  { key: 'de_primit',   to: '/de-primit',          paths: ['/de-primit'], icon: 'ti-inbox', label: 'De primit', section: 'Utilități', def: { d: true, m: false, h: false } },
-  { key: 'de_platit',   to: '/de-platit',          paths: ['/de-platit'], icon: 'ti-credit-card', label: 'De plătit', section: 'Utilități', def: { d: true, m: false, h: false } },
+  { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi utilități', scurt: 'Utilități', section: 'Furnizori', def: { d: true, m: false, h: false } },
 
-  { key: 'comunicare', to: '/comunicare', paths: ['/comunicare'], icon: 'ti-mail', label: 'Comunicare', section: 'Comunicare', badge: 'comunicare', def: { d: true, m: true, h: false } },
+  { key: 'comunicare', to: '/comunicare', paths: ['/comunicare'], icon: 'ti-mail', label: 'E-mail', section: 'Comunicare', badge: 'comunicare', def: { d: true, m: true, h: false } },
   { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Comunicare', def: { d: true, m: true, h: true } },
 
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
