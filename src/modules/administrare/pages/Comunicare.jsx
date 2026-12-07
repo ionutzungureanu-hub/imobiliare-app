@@ -9,6 +9,7 @@ import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv, copiaz
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { mentiuniDin } from '../../../shared/utils/mentiuni'
 import { FormSarcina } from './Sarcini'
+import Conversatii from './Conversatii'
 import { useImobile } from '../../../shared/hooks/useImobile'
 
 const MAX_ATAS = 3_000_000
@@ -64,6 +65,9 @@ export default function Comunicare() {
   const [fEticheta, setFEticheta] = useState('')
   const [modalEtichete, setModalEtichete] = useState(false)
   const [sarcinaNoua, setSarcinaNoua] = useState(null)
+  // Vederi în aceeași pagină: adresele de e-mail (implicit) sau cronologia pe Clienți / Furnizori (?vedere=clienti&id=…)
+  const prmUrl = new URLSearchParams(loc.search)
+  const [vedere, setVedere] = useState(['clienti', 'furnizori'].includes(prmUrl.get('vedere')) ? prmUrl.get('vedere') : 'casuta')
   const { imobile } = useImobile()
   const numeMeu = director.find(d => d.id === user?.uid)?.nume || (user?.email || '').split('@')[0]
   useEffect(() => {
@@ -230,20 +234,27 @@ export default function Comunicare() {
     </>
   )
 
-  const taburi = casute.map(c => ({ key: c.id, label: c.nume || c.adresa, sub: c.adresa, icon: 'ti-mail' }))
+  const taburi = [
+    ...casute.map(c => ({ key: c.id, label: c.nume || c.adresa, sub: c.adresa, icon: 'ti-mail' })),
+    { key: '@clienti', label: 'Clienți', sub: 'cronologie', icon: 'ti-users' },
+    { key: '@furnizori', label: 'Furnizori', sub: 'cronologie', icon: 'ti-truck-delivery' },
+  ]
+  const tabActiv = vedere === 'casuta' ? casutaId : '@' + vedere
+  const alegeTab = (k) => { if (k === '@clienti') setVedere('clienti'); else if (k === '@furnizori') setVedere('furnizori'); else { setVedere('casuta'); setCasutaId(k) } }
   const arataLista = !mobil || !conv
   const arataFir = !mobil || !!conv
 
   return (
     <>
-      <Topbar title="E-mail" subtitle={casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
-        {isAdmin && <button className="btn btn-ghost" onClick={() => setModalEtichete(true)} title="Etichete"><i className="ti ti-tags" /></button>}
-        {isAdmin && <button className={`btn ${cos ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCos(c => !c)} title="Coș"><i className="ti ti-trash" /> Coș{nrCos > 0 && ` (${nrCos})`}</button>}
-        <button className="btn btn-ghost" onClick={() => incarca()} title="Reîncarcă"><i className="ti ti-refresh" /></button>
-        <button className="btn btn-primary" onClick={() => setCompune({ catre: '', cc: '', subiect: '', text: '', fisiere: [] })} disabled={!casuta}><i className="ti ti-pencil-plus" /> Mesaj nou</button>
+      <Topbar title="E-mail" subtitle={vedere === 'clienti' ? 'Comunicare cu clienții' : vedere === 'furnizori' ? 'Comunicare cu furnizorii' : casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
+        {vedere === 'casuta' && isAdmin && <button className="btn btn-ghost" onClick={() => setModalEtichete(true)} title="Etichete"><i className="ti ti-tags" /></button>}
+        {vedere === 'casuta' && isAdmin && <button className={`btn ${cos ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCos(c => !c)} title="Coș"><i className="ti ti-trash" /> Coș{nrCos > 0 && ` (${nrCos})`}</button>}
+        {vedere === 'casuta' && <button className="btn btn-ghost" onClick={() => incarca()} title="Reîncarcă"><i className="ti ti-refresh" /></button>}
+        {vedere === 'casuta' && <button className="btn btn-primary" onClick={() => setCompune({ catre: '', cc: '', subiect: '', text: '', fisiere: [] })} disabled={!casuta}><i className="ti ti-pencil-plus" /> Mesaj nou</button>}
       </Topbar>
       <div className="content">
-        {casute.length > 1 && <Taburi taburi={taburi} activ={casutaId} onSchimba={setCasutaId} />}
+        <Taburi taburi={taburi} activ={tabActiv} onSchimba={alegeTab} />
+        {vedere !== 'casuta' ? <Conversatii key={vedere} tip={vedere} incorporat idInitial={prmUrl.get('id')} /> : (
         <div style={{ display: 'grid', gridTemplateColumns: mobil ? '1fr' : 'minmax(300px, 380px) 1fr', gap: 14, alignItems: 'start' }}>
           {arataLista && (
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -313,7 +324,7 @@ export default function Comunicare() {
               cos={cos} isAdmin={isAdmin} onMutaCos={mutaCos} onRestaureaza={restaureaza} onStergeDef={stergeDef} />
               : <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}><i className="ti ti-mail-opened" style={{ fontSize: 36, color: 'var(--gold)' }} /><p style={{ marginTop: 8 }}>Alege o conversație din listă sau scrie un mesaj nou.</p></div>
           )}
-        </div>
+        </div>)}
       </div>
       {modalEtichete && <ModalEtichete lista={etichetePos} onClose={() => setModalEtichete(false)} onSalveaza={async (l) => {
         try { await saveEtichetePosibile(l); setEtichetePos(l.length ? l : ETICHETE_IMPLICITE); setModalEtichete(false) } catch (e) { toast(mesajEroare(e, 'Etichetele nu au fost salvate'), 'error') }
