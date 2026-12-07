@@ -172,6 +172,13 @@ export const getNoteClient = async (clientId) => {
   return (await scoped('note', [where('clientId', '==', clientId)])).sort((a, b) => (b.creatLa?.seconds || 0) - (a.creatLa?.seconds || 0))
 }
 
+// Note interne despre un furnizor (vizibile oricui are acces la cel puțin un imobil)
+export const getNoteFurnizor = async (furnizorId) =>
+  _map(await getDocs(query(collection(db, 'note_furnizori'), where('furnizorId', '==', furnizorId))))
+    .sort((a, b) => (b.creatLa?.seconds || 0) - (a.creatLa?.seconds || 0))
+export const addNotaFurnizor = (furnizorId, text, autor) =>
+  addDoc(collection(db, 'note_furnizori'), { furnizorId, text, autor, creatLa: serverTimestamp() })
+
 export const addNota = async (clientId, text, autor) => {
   return await addDoc(collection(db, 'note'), {
     ...(await cuImobil({ clientId })),
@@ -1020,6 +1027,25 @@ export const setAccesCasuta = async (casutaId, uid, on) =>
 export const getMesajeCasuta = async (casutaId) =>
   _map(await getDocs(query(collection(db, 'mesaje_email'), where('casutaId', '==', casutaId))))
     .sort((a, b) => (a.data?.seconds ?? a.data?._seconds ?? 0) - (b.data?.seconds ?? b.data?._seconds ?? 0))
+// ── Organizare e-mail: stare / atribuire / etichete / legătură (conversatii_email) și comentarii interne (comentarii_email) ──
+const idConv = (casutaId, convId) => `${casutaId}_${String(convId).replace(/[^A-Za-z0-9_-]/g, '_')}`
+export const getMetaConversatii = async (casutaId) =>
+  new Map(_map(await getDocs(query(collection(db, 'conversatii_email'), where('casutaId', '==', casutaId)))).map(d => [d.convId, d]))
+export const saveMetaConversatie = (casutaId, convId, patch) =>
+  setDoc(doc(db, 'conversatii_email', idConv(casutaId, convId)), stripUndefined({ ...patch, casutaId, convId, actualizatLa: serverTimestamp() }), { merge: true })
+export const getComentariiEmail = async (casutaId) =>
+  _map(await getDocs(query(collection(db, 'comentarii_email'), where('casutaId', '==', casutaId))))
+    .sort((a, b) => (a.creatLa?.seconds || 0) - (b.creatLa?.seconds || 0))
+export const addComentariuEmail = (casutaId, convId, text, autorNume) =>
+  addDoc(collection(db, 'comentarii_email'), { casutaId, convId, text, autorUid: auth.currentUser?.uid || '', autorNume, creatLa: serverTimestamp() })
+// Colegii (nume afișat) — fiecare își scrie propria înregistrare la autentificare
+export const upsertDirector = (uid, nume, email) => setDoc(doc(db, 'directory', uid), { nume, email, actualizatLa: serverTimestamp() }, { merge: true })
+export const getDirector = async () => _map(await getDocs(collection(db, 'directory'))).sort((a, b) => String(a.nume).localeCompare(String(b.nume)))
+export const getEtichetePosibile = async () => {
+  try { const s = await getDoc(doc(db, 'config', 'etichete_email')); return s.exists() && Array.isArray(s.data().lista) ? s.data().lista : null } catch { return null }
+}
+export const saveEtichetePosibile = (lista) => setDoc(doc(db, 'config', 'etichete_email'), { lista })
+
 export const marcheazaMesajCitit = (id) => updateDoc(doc(db, 'mesaje_email', id), { citit: true })
 // Coș: mesajul rămâne în baza de date (marcat citit, ca să nu mai conteze la insigna din meniu) până la ștergerea definitivă
 export const mutaInCos = (ids) => Promise.all(ids.map(id => updateDoc(doc(db, 'mesaje_email', id), { sters: true, stersLa: serverTimestamp(), citit: true })))

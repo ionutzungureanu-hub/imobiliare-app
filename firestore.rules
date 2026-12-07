@@ -160,6 +160,8 @@ service cloud.firestore {
     }
     match /note/{id}              { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
     match /emailuri/{id}          { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
+    // Note interne despre furnizori (furnizorii nu aparțin unui imobil): citește / adaugă oricine are acces, șterge administratorul
+    match /note_furnizori/{id}    { allow read, create: if canAny(); allow delete: if isAdmin(); }
     match /comunicari/{id}        { allow read: if rd(1); allow create: if wr(2); allow update: if rd(2) && wr(2); allow delete: if rd(2); }
 
     // ══ Clienți ══════════════════════════════════════════════
@@ -219,6 +221,24 @@ service cloud.firestore {
       return isActive() && cid is string
         && exists(/databases/$(database)/documents/casute/$(cid))
         && request.auth.uid in get(/databases/$(database)/documents/casute/$(cid)).data.get('acces', []);
+    }
+    // Organizarea conversațiilor din E-mail (stare, atribuire, etichete, legătură) și comentariile interne: cine are drept pe adresă
+    match /conversatii_email/{id} {
+      allow read:   if isAdmin() || casutaAcc(resource.data.get('casutaId', null));
+      allow create: if isAdmin() || casutaAcc(request.resource.data.get('casutaId', null));
+      allow update: if (isAdmin() || casutaAcc(resource.data.get('casutaId', null))) && request.resource.data.casutaId == resource.data.casutaId;
+      allow delete: if isAdmin();
+    }
+    match /comentarii_email/{id} {
+      allow read:   if isAdmin() || casutaAcc(resource.data.get('casutaId', null));
+      allow create: if (isAdmin() || casutaAcc(request.resource.data.get('casutaId', null))) && request.resource.data.autorUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // Colegii (nume afișat pentru atribuiri): fiecare își scrie doar propria înregistrare
+    match /directory/{uid} {
+      allow read:   if isActive();
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['nume', 'email', 'actualizatLa']);
     }
     // Mesajele se scriu doar de funcțiile server (primire / trimitere). Cei cu drept pe adresă le citesc și le marchează citite.
     match /mesaje_email/{id} {
