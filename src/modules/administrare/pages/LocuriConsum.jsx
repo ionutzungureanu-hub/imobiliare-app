@@ -5,7 +5,6 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { getLocuriConsum, addLocConsum, updateLocConsum, deleteLocConsum, getEntitatiEmitente, getFacturiUtilitati } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
-import { LOCURI_SEED } from '../data/locuriSeed'
 import { FRECVENTE, etFrecventa, facturiLoc, frecventaLoc, sugereaza, seMatchFurnizor } from '../services/frecventaFacturi'
 
 export const CATEGORII = [
@@ -34,7 +33,6 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
   const [form, setForm] = useState(null)
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [imp, setImp] = useState(null) // rânduri import rapid
   const [firme, setFirme] = useState([])
   useEffect(() => { getEntitatiEmitente().then(setFirme).catch(() => {}) }, [])
 
@@ -81,28 +79,9 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
     if (!window.confirm(`Ștergi locul de consum ${l.codLocConsum || l.pod || l.codClient}?`)) return
     try { await deleteLocConsum(l.id); await incarca() } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
-  const cheie = (l) => `${l.furnizor}|${l.codLocConsum || l.pod || l.codClient}`.toLowerCase()
-  const deschideImport = () => {
-    const existente = new Set(locuri.map(cheie))
-    setImp(LOCURI_SEED.map((r, i) => ({ ...gol(), ...r, _i: i, imobilId: '', spatiuId: '', _inc: !existente.has(cheie({ ...gol(), ...r })), _exista: existente.has(cheie({ ...gol(), ...r })) })))
-  }
-  const setR = (i, patch) => setImp(rs => rs.map(r => (r._i === i ? { ...r, ...patch } : r)))
-  const imobilPeTot = (id) => setImp(rs => rs.map(r => (r._exista ? r : { ...r, imobilId: id, spatiuId: '' })))
-  const importa = async () => {
-    const de = imp.filter(r => r._inc && !r._exista)
-    if (!de.length) return toast('Nu e nimic bifat de încărcat.', 'error')
-    if (de.some(r => !r.imobilId)) return toast('Alege imobilul pentru toate rândurile bifate.', 'error')
-    setSaving(true)
-    try {
-      for (const r of de) { const { _i, _inc, _exista, ...data } = r; await addLocConsum(data) }
-      toast(`${de.length} locuri de consum încărcate.`); setImp(null); await incarca()
-    } catch (e) { toast(mesajEroare(e, 'Import'), 'error') }
-    setSaving(false)
-  }
   const set = (c) => (e) => setForm(f => ({ ...f, [c]: e.target.value }))
 
   const butoane = (<>
-    <button className="btn btn-ghost btn-sm" onClick={deschideImport}><i className="ti ti-list-check" /> Import rapid</button>
     <button className="btn btn-primary btn-sm" onClick={() => deschide()}><i className="ti ti-plus" /> Loc de consum</button>
   </>)
   return (
@@ -184,47 +163,6 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
         ))}
         </>)}
       </div>
-
-      {imp && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setImp(null)}>
-          <div className="modal-box" style={{ width: 1100, maxWidth: '96vw' }}>
-            <div className="modal-head">
-              <h3>Import rapid: alege imobilul și spațiul pentru fiecare loc de consum</h3>
-              <button className="modal-close" onClick={() => setImp(null)}><i className="ti ti-x" /></button>
-            </div>
-            <div className="modal-body" style={{ maxHeight: '75vh', overflow: 'auto' }}>
-              <div style={{ marginBottom: 10 }}>
-                Același imobil pentru toate:{' '}
-                <select defaultValue="" onChange={e => e.target.value && imobilPeTot(e.target.value)}>
-                  <option value="">— alege —</option>{imobile.map(i => <option key={i.id} value={i.id}>{i.nume}</option>)}
-                </select>
-              </div>
-              <table>
-                <thead><tr><th /><th>Categorie</th><th>Furnizor</th><th>Cod / POD</th><th>Adresă loc de consum</th><th>Imobil</th><th>Spațiu</th></tr></thead>
-                <tbody>
-                  {imp.map(r => (
-                    <tr key={r._i} style={{ opacity: r._exista ? 0.5 : 1 }}>
-                      <td><input type="checkbox" checked={r._inc && !r._exista} disabled={r._exista} onChange={e => setR(r._i, { _inc: e.target.checked })} /></td>
-                      <td>{CATEGORII.find(c => c.k === r.categorie)?.et}</td>
-                      <td>{r.furnizor}</td>
-                      <td style={{ fontSize: 12 }}>{r.codLocConsum || r.pod || r.codClient}{r._exista ? ' (există deja)' : ''}</td>
-                      <td style={{ fontSize: 12 }}>{r.adresa || '–'}</td>
-                      <td><select value={r.imobilId} disabled={r._exista} onChange={e => setR(r._i, { imobilId: e.target.value, spatiuId: '' })}>
-                        <option value="">— imobil —</option>{imobile.map(i => <option key={i.id} value={i.id}>{i.nume}</option>)}</select></td>
-                      <td><select value={r.spatiuId} disabled={r._exista || !r.imobilId} onChange={e => setR(r._i, { spatiuId: e.target.value })}>
-                        <option value="">Întreg imobilul</option>{spatiiImobil(r.imobilId).map(s => <option key={s.id} value={s.id}>{s.denumire}</option>)}</select></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="modal-footer">
-              <button className="btn btn-ghost" onClick={() => setImp(null)}>Anulează</button>
-              <button className="btn btn-primary" onClick={importa} disabled={saving}><i className="ti ti-upload" /> {saving ? 'Se încarcă…' : 'Încarcă cele bifate'}</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {form && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setForm(null)}>

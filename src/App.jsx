@@ -22,7 +22,6 @@ const IstoricSpatiu                    = lazy(() => import('./modules/administra
 const Biblioteca                         = lazy(() => import('./modules/administrare/pages/Biblioteca'))
 const Contracte                            = lazy(() => import('./modules/administrare/pages/Contracte'))
 const Rapoarte                               = lazy(() => import('./modules/administrare/pages/Rapoarte'))
-const ImportClienti                            = lazy(() => import('./modules/administrare/pages/ImportClienti'))
 const Utilizatori                                = lazy(() => import('./modules/administrare/pages/UtilizatoriAcces'))
 const Config                                       = lazy(() => import('./modules/administrare/pages/ConfigMeniu'))
 const PortalChiriasi                                 = lazy(() => import('./modules/administrare/pages/PortalChiriasi'))
@@ -102,7 +101,6 @@ export default function App() {
               <Route path="meniu"            element={<Navigate to="/config?tab=meniu" replace />} />
               <Route path="portal-chiriasi"  element={<Garda k="portal"><PortalChiriasi /></Garda>} />
               <Route path="config"           element={<Garda k="config"><Config /></Garda>} />
-              <Route path="import-clienti"   element={<Garda k="clienti"><ImportClienti /></Garda>} />
               <Route path="biblioteca"       element={<Garda k="biblioteca"><Biblioteca /></Garda>} />
               <Route path="utilitati-mobile" element={<Navigate to="/citire" replace />} />
               <Route path="spatii/:spatiuId/istoric" element={<Garda k="spatii"><IstoricSpatiu /></Garda>} />

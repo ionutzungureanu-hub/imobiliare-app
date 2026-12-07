@@ -1,14 +1,14 @@
 // Calcule pentru facturarea lunară a chiriilor (fără legătură cu un furnizor anume)
 
 // Anul de la care se aplică regula „indexare în ianuarie”. Contractele existente se consideră indexate până în acest an.
-export const ANUL_START_INDEXARE = 2026
+const ANUL_START_INDEXARE = 2026
 
 export const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 export const TVA_IMPLICIT = 21
 
 export const rotunjeste = (n, z = 2) => { const f = 10 ** z; return Math.round((Number(n) || 0) * f) / f }
 export const luna0 = () => new Date().toISOString().slice(0, 7)
-export const ultimaZi = (luna) => { const [y, m] = luna.split('-').map(Number); return new Date(y, m, 0).getDate() }
+const ultimaZi = (luna) => { const [y, m] = luna.split('-').map(Number); return new Date(y, m, 0).getDate() }
 export const numeLuna = (luna) => { const [y, m] = luna.split('-').map(Number); return `${LUNI[m - 1]} ${y}` }
 export const adaugaZile = (data, n) => { const d = new Date(data + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 export const fmtD = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'

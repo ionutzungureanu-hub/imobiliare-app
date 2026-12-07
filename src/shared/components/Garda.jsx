@@ -4,7 +4,7 @@ import { useMeniu } from '../context/MeniuContext'
 import { adreseaza } from '../utils/apelativ'
 
 // Blochează paginile ascunse din „Administrare meniu” — chiar și când cineva îi știe adresa.
-export function NuEDisponibil() {
+function NuEDisponibil() {
   const navigate = useNavigate()
   const { isAdmin } = useAuth()
   return (

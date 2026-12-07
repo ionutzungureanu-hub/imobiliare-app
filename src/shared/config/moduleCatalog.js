@@ -8,7 +8,7 @@ export const SECTIUNI = ['Acasă', 'Imobile', 'Clienți', 'Furnizori', 'Comunica
 export const MODULE = [
   { key: 'dashboard',   to: '/dashboard',          paths: ['/dashboard'], icon: 'ti-layout-dashboard', label: 'Dashboard', scurt: 'Acasă', section: 'Acasă', fix: true, def: { d: true, m: true, h: true } },
 
-  { key: 'clienti',     to: '/clienti',            paths: ['/clienti', '/import-clienti'], icon: 'ti-users', label: 'Lista clienți', scurt: 'Clienți', section: 'Clienți', def: { d: true, m: true, h: true } },
+  { key: 'clienti',     to: '/clienti',            paths: ['/clienti'], icon: 'ti-users', label: 'Lista clienți', scurt: 'Clienți', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'citire',      to: '/citire',             paths: ['/citire', '/utilitati', '/utilitati-mobile', '/validare-indexuri', '/nota-administratie'], icon: 'ti-bolt', label: 'Indexuri consum', scurt: 'Citire', section: 'Clienți', badge: 'indexuri', def: { d: true, m: true, h: true } },
   { key: 'fisa_lunii', to: '/fisa-lunii', paths: ['/fisa-lunii'], icon: 'ti-checklist', label: 'Registru lunar', scurt: 'Registru', section: 'Clienți', def: { d: true, m: true, h: true } },
   { key: 'facturi',     to: '/facturi',            paths: ['/facturi', '/emite', '/emite-utilitati', '/emise'], icon: 'ti-receipt', label: 'Emitere și încasări', section: 'Clienți', def: { d: true, m: false, h: true } },

@@ -1,7 +1,7 @@
 import { auth } from '../firebase/config'
 
 // Username scurt → adresa internă folosită de Firebase (ex. „maria” → maria@rentis.app). Un username cu „@” rămâne email real.
-export const DOMENIU_USERNAME = 'rentis.app'
+const DOMENIU_USERNAME = 'rentis.app'
 export const usernameLaEmail = (u) => {
   const x = String(u || '').trim().toLowerCase()
   return x.includes('@') ? x : `${x}@${DOMENIU_USERNAME}`

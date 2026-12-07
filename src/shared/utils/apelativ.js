@@ -1,7 +1,7 @@
 // Apelativul utilizatorului (ex. „Ionuț”) — folosit în salut, mesaje de eroare și confirmări.
 let _apelativ = ''
 export const setApelativ = (v) => { _apelativ = (v || '').trim() }
-export const getApelativ = () => _apelativ
+const getApelativ = () => _apelativ
 
 const incepeMic = (t) => {
   if (!t) return t

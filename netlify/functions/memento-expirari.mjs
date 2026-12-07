@@ -4,7 +4,7 @@
 //
 // Programat zilnic (vezi `config`). Apelabil și de administrator din aplicație (previzualizare / test către sine).
 // Variabile de mediu: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
-//   fie SMTP_USER + SMTP_PASS (ex. Yahoo, vezi trimite-email.mjs), fie RESEND_API_KEY + EMAIL_DOMAIN; opțional MEMENTO_FROM (implicit notificari@EMAIL_DOMAIN), MEMENTO_FROM_NAME (implicit „Rentis”)
+//   fie SMTP_USER + SMTP_PASS (ex. Yahoo), fie RESEND_API_KEY + EMAIL_DOMAIN; opțional MEMENTO_FROM (implicit notificari@EMAIL_DOMAIN), MEMENTO_FROM_NAME (implicit „Rentis”)
 
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'

@@ -71,7 +71,7 @@ const cuImobil = async (data) => {
   return id ? { ...data, imobilId: id } : data
 }
 // Leagă clientul de imobil (lista „imobile” de pe client) — doar adaugă, nu șterge (arhiva rămâne vizibilă)
-export const legaClientDeImobil = async (clientId, imobilId) => {
+const legaClientDeImobil = async (clientId, imobilId) => {
   if (!clientId || !imobilId) return
   try { await updateDoc(doc(db, 'clienti', clientId), { imobile: arrayUnion(imobilId) }) }
   catch (e) { console.warn('legaClientDeImobil', e) }
@@ -470,7 +470,7 @@ export const deleteRegistruRand = async (id) => {
   logAudit({ actiune: 'contract_sters', tip: 'contract', id, rezumat: `Contract șters (${id})` })
 }
 
-export const syncRegistruDinSpatiu = async (spatiuId, clientId, { dataStart, dataFinal }) => {
+const syncRegistruDinSpatiu = async (spatiuId, clientId, { dataStart, dataFinal }) => {
   const rows = await scoped('registru_contracte', [where('spatiuId', '==', spatiuId)])
   for (const d0 of rows) {
     const d = { id: d0.id, data: () => d0 }
@@ -586,16 +586,6 @@ export const addIstoricEntry = async (data) =>
 export const updateIstoricEntry = async (id, data) =>
   updateDoc(doc(db, 'istoric_spatiu', id), stripUndefined(data))
 
-// ── PREȚURI PER IMOBIL ─────────────────────────────────────────
-export const getPreturiImobil = async (imobilId) => {
-  const snap = await getDoc(doc(db, 'preturi_imobil', imobilId))
-  return snap.exists() ? snap.data() : {}
-}
-
-export const savePreturiImobil = async (imobilId, preturi) => {
-  await setDoc(doc(db, 'preturi_imobil', imobilId), preturi, { merge: true })
-}
-
 // ── CONTOARE REPROIECTATE ─────────────────────────────────────
 // mod: 'index' | 'fix' | 'bloc'
 export const getContoareSpatiu = async (spatiuId) => {
@@ -693,7 +683,7 @@ const snapshotPortal = async (spatiuId) => {
   }
 }
 
-export const refreshPortalSnapshot = async (spatiuId) => {
+const refreshPortalSnapshot = async (spatiuId) => {
   const p = await getPortalBySpatiu(spatiuId)
   if (!p) return
   await updateDoc(doc(db, 'portale', p.id), await snapshotPortal(spatiuId))
@@ -712,18 +702,8 @@ export const savePortal = async (data) => {
 }
 export const setPortalActiv = async (token, activ) => updateDoc(doc(db, 'portale', token), { activ })
 
-// ── CERERI PORTAL (sesizări, informări, documente trimise de chiriaș) ──
-export const saveCererePortal = async (data) =>
-  addDoc(collection(db, 'cereri_portal'), stripUndefined({ ...data, status: 'nou', dataTrimis: serverTimestamp() }))
-export const getCereriPortal = async (status = null) =>
-  (await scoped('cereri_portal', status ? [where('status', '==', status)] : []))
-    .sort((a, b) => (b.dataTrimis?.seconds || 0) - (a.dataTrimis?.seconds || 0))
-export const updateCererePortal = async (id, data) => updateDoc(doc(db, 'cereri_portal', id), stripUndefined(data))
-export const deleteCererePortal = async (id) => deleteDoc(doc(db, 'cereri_portal', id))
-
 // ── INDEXURI PRIMITE ───────────────────────────────────────────
 export const numarIndexuriPrimite = (status) => numaraScoped('indexuri_primite', [where('status', '==', status)])
-export const numarCereriPortal = (status) => numaraScoped('cereri_portal', [where('status', '==', status)])
 export const getIndexuriPrimite = async (status = null) => {
   return (await scoped('indexuri_primite', status ? [where('status', '==', status)] : []))
     .sort((a, b) => (b.dataTrimis?.seconds || 0) - (a.dataTrimis?.seconds || 0))
@@ -885,19 +865,6 @@ export const getCitiriPentruRaport = async (spatiuIds = [], dataStart = null, da
 
 
 // ── COMUNICARE (email) ─────────────────────────────────────────
-const _lista = async (col) => (await getDocs(collection(db, col))).docs.map(d => ({ ...d.data(), id: d.id }))
-const _salveaza = async (col, data) => {
-  const { id, ...rest } = data
-  if (id) { await updateDoc(doc(db, col, id), stripUndefined({ ...rest, updatedAt: serverTimestamp() })); return id }
-  const ref = await addDoc(collection(db, col), stripUndefined({ ...rest, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }))
-  return ref.id
-}
-export const getExpeditori = () => _lista('expeditori_email')
-export const saveExpeditor = (d) => _salveaza('expeditori_email', d)
-export const deleteExpeditor = (id) => deleteDoc(doc(db, 'expeditori_email', id))
-export const getTemplateEmail = () => _lista('template_email')
-export const saveTemplateEmail = (d) => _salveaza('template_email', d)
-export const deleteTemplateEmail = (id) => deleteDoc(doc(db, 'template_email', id))
 export const getComunicari = async () =>
   (await scoped('comunicari')).sort((a, b) => (b.trimisLa?.seconds || 0) - (a.trimisLa?.seconds || 0))
 export const getComunicariClient = async (clientId) => {
@@ -935,7 +902,7 @@ export const setAcces = async (uid, info, imobilId, nivel) => {
 }
 
 // ── Profil administrator (doar la migrare, pentru contul care o rulează) ──
-export const asigurăProfilAdmin = async (uid, email) => {
+const asigurăProfilAdmin = async (uid, email) => {
   const r = doc(db, 'users', uid)
   if ((await getDoc(r)).exists()) return false
   await setDoc(r, { nume: email, email, rol: 'admin', activ: true, creatLa: serverTimestamp() })

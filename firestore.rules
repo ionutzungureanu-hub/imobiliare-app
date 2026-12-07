@@ -60,10 +60,6 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || nivel(imobilId) >= 3;
     }
-    match /preturi_imobil/{imobilId} {
-      allow get:    if isAdmin() || nivel(imobilId) >= 1;
-      allow write:  if isAdmin() || nivel(imobilId) >= 3;
-    }
 
     // ══ Date legate de imobil (câmpul imobilId pe fiecare document) ══
     match /spatii/{id} {
@@ -209,18 +205,6 @@ service cloud.firestore {
       allow update: if rd(2) && wr(2);
       allow delete: if rd(2);
     }
-    match /cereri_portal/{id} {
-      allow create: if portalOk(request.resource.data)
-                      && request.resource.data.status == 'nou'
-                      && request.resource.data.tip in ['sesizare', 'informare', 'document']
-                      && request.resource.data.text is string && request.resource.data.text.size() <= 3000
-                      && request.resource.data.fisiere is list && request.resource.data.fisiere.size() <= 5
-                      && request.resource.data.keys().hasOnly(['token', 'spatiuId', 'imobilId', 'tip', 'text', 'fisiere',
-                           'chiriasNume', 'contact', 'status', 'dataTrimis']);
-      allow read:   if rd(1);
-      allow update: if rd(2) && wr(2);
-      allow delete: if rd(3);
-    }
 
     // ══ Comunicare: adrese de e-mail (casute) și mesajele lor ══
     // Adresele le configurează doar administratorul, care stabilește și cine le poate vedea (acces[]).
@@ -248,8 +232,6 @@ service cloud.firestore {
     match /config/{docId}              { allow read: if canAny(); allow write: if isAdmin(); }
     match /serii_contracte/{docId}     { allow read, write: if canAny(); }
     match /templates_contracte/{docId} { allow read: if canAny(); allow write: if isAdmin(); }
-    match /expeditori_email/{docId}    { allow read, write: if canAny(); }
-    match /template_email/{docId}      { allow read, write: if canAny(); }
 
     // ── Orice altă colecție — blocată ──
     match /{document=**} {

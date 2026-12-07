@@ -226,9 +226,6 @@ export default function Clienti() {
   return (
     <>
       <Topbar title="Clienți" subtitle="Gestionare chiriași și date de contact">
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/import-clienti')}>
-          <i className="ti ti-upload" /> Import FGO
-        </button>
         <button className="btn btn-primary btn-sm" onClick={() => openAdd()}>
           <i className="ti ti-plus" /> Client nou
         </button>

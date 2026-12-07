@@ -7,7 +7,7 @@ export const CULORI = {
 }
 
 // Contururi (viewBox 64×64), aceleași pentru imagine și pentru PNG-urile din public/cartonas/
-export const ICOANE = {
+const ICOANE = {
   energie: ['M36 4 12 35h17l-3 25 26-35H34z'],
   gaz: ['M32 5C34 16 46 24 46 38A14 14 0 0 1 18 38C18 30 22 25 26 21C26 27 28 30 31 31C29 22 29 13 32 5Z'],
   apa: ['M32 6C32 6 14 28 14 40a18 18 0 0 0 36 0C50 28 32 6 32 6Z'],
