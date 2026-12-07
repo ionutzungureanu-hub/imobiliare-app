@@ -31,7 +31,7 @@ export function MeniuProvider({ children }) {
   // Firmele: doar cine are acces la cel puțin una (accesul îl dă administratorul pe fiecare firmă)
   const vizibil = (key, p = platforma) => {
     if (key === 'comunicare' && !isAdmin && !(casuteIds || []).length) return false
-    if (key === 'firme' && !isAdmin && !(entitatiIds || []).length) return false
+    if ((key === 'firme' || key === 'extras_banca') && !isAdmin && !(entitatiIds || []).length) return false
     return esteVizibil(cfg, user?.uid, isAdmin, key, p)
   }
   // Vizibilitate pentru o adresă (pagini, rezultate de căutare, cartonașe)
