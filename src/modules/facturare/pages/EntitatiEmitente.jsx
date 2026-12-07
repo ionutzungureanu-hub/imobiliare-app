@@ -13,7 +13,9 @@ const gol = (nume = '') => ({
   text: 'Chirie {luna} {anul} – contract nr. {contract}', activ: true,
 })
 
-export default function EntitatiEmitente() {
+// Datele firmelor emitente. Cine are acces la o firmă (stabilit de administrator) o vede și o poate modifica;
+// firme noi, ștergerea și lista de acces rămân la administrator.
+export default function EntitatiEmitente({ incorporat = false } = {}) {
   const toast = useToast()
   const { isAdmin } = useAuth()
   const [lista, setLista] = useState([])
@@ -23,20 +25,16 @@ export default function EntitatiEmitente() {
 
   const load = async () => {
     try {
-      const [ents, a, b] = await Promise.all([getEntitatiEmitente(), getRegistru('comercial'), getRegistru('rezidential')])
+      const ents = await getEntitatiEmitente()
       setLista(ents)
-      const nume = new Set(ents.map(e => e.nume))
-      setFolosite([...new Set([...a, ...b].map(r => r.entitate).filter(Boolean))].filter(n => !nume.has(n)))
+      if (isAdmin) { // firmele folosite în registre dar neconfigurate (doar pentru administrator)
+        const [a, b] = await Promise.all([getRegistru('comercial').catch(() => []), getRegistru('rezidential').catch(() => [])])
+        const nume = new Set(ents.map(e => e.nume))
+        setFolosite([...new Set([...a, ...b].map(r => r.entitate).filter(Boolean))].filter(n => !nume.has(n)))
+      }
     } catch (e) { toast(mesajEroare(e, 'Eroare la încărcare'), 'error') }
   }
-  useEffect(() => { if (isAdmin) load() }, [isAdmin])
-
-  if (!isAdmin) return (
-    <div className="content" style={{ paddingTop: 60, textAlign: 'center', color: 'var(--slate)' }}>
-      <i className="ti ti-lock" style={{ fontSize: 40, display: 'block', marginBottom: 12 }} />
-      <p>Acces restricționat. Doar administratorul gestionează entitățile emitente.</p>
-    </div>
-  )
+  useEffect(() => { load() }, [isAdmin])
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -64,10 +62,11 @@ export default function EntitatiEmitente() {
 
   return (
     <>
-      <Topbar title="Firme emitente" subtitle="Firmele care emit facturile de chirie">
-        <button className="btn btn-primary btn-sm" onClick={() => setForm(gol())}><i className="ti ti-plus" /> Entitate nouă</button>
-      </Topbar>
-      <div className="content">
+      {!incorporat && <Topbar title="Firme emitente" subtitle="Firmele care emit facturile de chirie">
+        {isAdmin && <button className="btn btn-primary btn-sm" onClick={() => setForm(gol())}><i className="ti ti-plus" /> Entitate nouă</button>}
+      </Topbar>}
+      <div className={incorporat ? undefined : 'content'}>
+        {incorporat && isAdmin && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><button className="btn btn-primary btn-sm" onClick={() => setForm(gol())}><i className="ti ti-plus" /> Firmă nouă</button></div>}
         <div className="alert alert-info" style={{ marginBottom: 16 }}>
           <i className="ti ti-info-circle" />
           <span>
@@ -92,7 +91,7 @@ export default function EntitatiEmitente() {
             <thead><tr><th>Denumire</th><th>CUI</th><th>Serie</th><th>TVA</th><th>Scadență implicită</th><th>Furnizor</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {lista.length === 0 ? (
-                <tr><td colSpan={8}><StareGoala icon="ti-building-bank" titlu="Nicio firmă emitentă" text="Adaugă firma care emite facturile, cu seria și scadența ei implicită." label="Adaugă prima firmă" onClick={() => setForm(gol())} /></td></tr>
+                <tr><td colSpan={8}><StareGoala icon="ti-building-bank" titlu={isAdmin ? 'Nicio firmă emitentă' : 'Nu ai acces la nicio firmă'} text={isAdmin ? 'Adaugă firma care emite facturile, cu seria și scadența ei implicită.' : 'Administratorul îți poate da acces din Utilizatori și acces.'} label={isAdmin ? 'Adaugă prima firmă' : undefined} onClick={isAdmin ? () => setForm(gol()) : undefined} /></td></tr>
               ) : lista.map(e => (
                 <tr key={e.id} style={e.activ === false ? { opacity: .55 } : undefined}>
                   <td style={{ fontWeight: 600 }}>{e.nume}</td>
@@ -104,7 +103,7 @@ export default function EntitatiEmitente() {
                   <td><span className={`badge ${e.activ !== false ? 'badge-green' : 'badge-gray'}`}>{e.activ !== false ? 'Activă' : 'Inactivă'}</span></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => setForm({ ...gol(), ...e })}><i className="ti ti-pencil" /></button>
-                    <button className="btn btn-danger btn-sm" onClick={() => sterge(e)}><i className="ti ti-trash" /></button>
+                    {isAdmin && <button className="btn btn-danger btn-sm" onClick={() => sterge(e)}><i className="ti ti-trash" /></button>}
                   </td>
                 </tr>
               ))}

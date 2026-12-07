@@ -124,7 +124,7 @@ function Alerte({ navigate, vizibil, isAdmin }) {
     <strong>{sumar.deEmis}</strong> chirii de emis pentru {numeLuna(luna)}</Linie>)
   if (vizibil('facturi') && sumar.indexare > 0) alerte.push(<Linie key="idx" icon="ti-trending-up" culoare="var(--amber)" to="/facturi?tab=indexare">
     <strong>{sumar.indexare}</strong> contracte așteaptă indexarea anuală și nu pot fi facturate</Linie>)
-  if (sumar.faraEntitate > 0) alerte.push(<Linie key="fe" icon="ti-building-bank" culoare="var(--amber)" to={isAdmin ? '/entitati' : '/facturi?tab=lunar'}>
+  if (sumar.faraEntitate > 0) alerte.push(<Linie key="fe" icon="ti-building-bank" culoare="var(--amber)" to={isAdmin ? '/firme?tab=date' : '/facturi?tab=lunar'}>
     <strong>{sumar.faraEntitate}</strong> contracte cu facturare activă nu au o firmă emitentă configurată</Linie>)
   const restante = (d.neincasate || []).filter(f => f.dataScadenta && f.dataScadenta < azi())
   if (vizibil('facturi') && restante.length) alerte.push(<Linie key="rest" icon="ti-cash-off" culoare="var(--red)" to="/facturi?tab=incasari">
