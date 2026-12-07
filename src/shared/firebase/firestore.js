@@ -1027,6 +1027,36 @@ export const setAccesCasuta = async (casutaId, uid, on) =>
 export const getMesajeCasuta = async (casutaId) =>
   _map(await getDocs(query(collection(db, 'mesaje_email'), where('casutaId', '==', casutaId))))
     .sort((a, b) => (a.data?.seconds ?? a.data?._seconds ?? 0) - (b.data?.seconds ?? b.data?._seconds ?? 0))
+// ── SARCINI, comentarii și notificări ───────────────────────────────────
+// Sarcina fără imobil ('') o vede toată echipa; cea cu imobil, doar cine are acces la acel imobil (interogări pe egalitate, ca la scoped).
+export const getSarcini = async () => {
+  if (_scope.admin) return _map(await getDocs(collection(db, 'sarcini')))
+  const out = new Map()
+  const rez = await Promise.all(['', ...(_scope.ids || [])].map(id => getDocs(query(collection(db, 'sarcini'), where('imobilId', '==', id)))))
+  rez.forEach(s => s.docs.forEach(d => out.set(d.id, { ...d.data(), id: d.id })))
+  return [...out.values()]
+}
+export const saveSarcina = async (data) => {
+  const { id, ...rest } = data
+  if (id) { await updateDoc(doc(db, 'sarcini', id), stripUndefined({ ...rest, imobilId: rest.imobilId || '', actualizatLa: serverTimestamp() })); return id }
+  const ref = await addDoc(collection(db, 'sarcini'), stripUndefined({ ...rest, imobilId: rest.imobilId || '', creatDe: auth.currentUser?.uid || '', creatLa: serverTimestamp() }))
+  return ref.id
+}
+export const deleteSarcina = (id) => deleteDoc(doc(db, 'sarcini', id))
+export const getComentariiSarcina = async (sarcinaId) =>
+  _map(await getDocs(query(collection(db, 'comentarii_sarcini'), where('sarcinaId', '==', sarcinaId))))
+    .sort((a, b) => (a.creatLa?.seconds || 0) - (b.creatLa?.seconds || 0))
+export const addComentariuSarcina = (sarcinaId, text, autorNume) =>
+  addDoc(collection(db, 'comentarii_sarcini'), { sarcinaId, text, autorUid: auth.currentUser?.uid || '', autorNume, creatLa: serverTimestamp() })
+export const addNotificare = ({ pentruUid, text, link, deNume }) =>
+  addDoc(collection(db, 'notificari'), { pentruUid, text, link, deNume, deUid: auth.currentUser?.uid || '', citita: false, creatLa: serverTimestamp() })
+export const getNotificari = async () =>
+  _map(await getDocs(query(collection(db, 'notificari'), where('pentruUid', '==', auth.currentUser?.uid || '_'), where('citita', '==', false))))
+    .sort((a, b) => (b.creatLa?.seconds || 0) - (a.creatLa?.seconds || 0))
+export const marcheazaNotificari = (ids) => Promise.all(ids.map(id => updateDoc(doc(db, 'notificari', id), { citita: true })))
+export const numarNotificari = async () =>
+  (await getCount(query(collection(db, 'notificari'), where('pentruUid', '==', auth.currentUser?.uid || '_'), where('citita', '==', false)))).data().count
+
 // ── Organizare e-mail: stare / atribuire / etichete / legătură (conversatii_email) și comentarii interne (comentarii_email) ──
 const idConv = (casutaId, convId) => `${casutaId}_${String(convId).replace(/[^A-Za-z0-9_-]/g, '_')}`
 export const getMetaConversatii = async (casutaId) =>

@@ -4,9 +4,11 @@ import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { getMetaConversatii, saveMetaConversatie, getComentariiEmail, addComentariuEmail, getDirector, getEtichetePosibile, saveEtichetePosibile, getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
+import { addNotificare, getMetaConversatii, saveMetaConversatie, getComentariiEmail, addComentariuEmail, getDirector, getEtichetePosibile, saveEtichetePosibile, getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
 import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv, copiazaInArhiva } from '../../../shared/services/casuteService'
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { mentiuniDin } from '../../../shared/utils/mentiuni'
+import { FormSarcina } from './Sarcini'
 import { useImobile } from '../../../shared/hooks/useImobile'
 
 const MAX_ATAS = 3_000_000
@@ -61,6 +63,8 @@ export default function Comunicare() {
   const [fAtrib, setFAtrib] = useState('toate')        // toate | mine | nea
   const [fEticheta, setFEticheta] = useState('')
   const [modalEtichete, setModalEtichete] = useState(false)
+  const [sarcinaNoua, setSarcinaNoua] = useState(null)
+  const { imobile } = useImobile()
   const numeMeu = director.find(d => d.id === user?.uid)?.nume || (user?.email || '').split('@')[0]
   useEffect(() => {
     getDirector().then(setDirector).catch(() => {})
@@ -79,7 +83,12 @@ export default function Comunicare() {
     catch (e) { toast(mesajEroare(e, 'Modificarea nu a fost salvată'), 'error'); getMetaConversatii(casutaId).then(setMeta).catch(() => {}) }
   }
   const adaugaComentariu = async (convId, text) => {
-    try { await addComentariuEmail(casutaId, convId, text, numeMeu); setComentarii(await getComentariiEmail(casutaId)) }
+    try {
+      await addComentariuEmail(casutaId, convId, text, numeMeu); setComentarii(await getComentariiEmail(casutaId))
+      for (const uid of mentiuniDin(text, director, user?.uid)) {
+        await addNotificare({ pentruUid: uid, text: `${numeMeu} te-a menționat într-un comentariu la „${(mesaje.find(m => (m.conversatieId || m.id) === convId)?.subiect || 'conversație')}”`, link: `/comunicare?casuta=${casutaId}&conv=${encodeURIComponent(convId)}`, deNume: numeMeu }).catch(() => {})
+      }
+    }
     catch (e) { toast(mesajEroare(e, 'Comentariul nu a fost salvat'), 'error') }
   }
   // „Mesaj nou” venit din Comunicare → Clienți / Furnizori: destinatarul vine precompletat
@@ -96,7 +105,9 @@ export default function Comunicare() {
         const c = (await getCasute()).filter(x => x.activ !== false)
         setCasute(c)
         const salvat = (() => { try { return localStorage.getItem('comunicare_casuta') } catch { return null } })()
-        setCasutaId(c.find(x => x.id === salvat)?.id || c[0]?.id || null)
+        const prm = new URLSearchParams(window.location.search)
+        setCasutaId(c.find(x => x.id === prm.get('casuta'))?.id || c.find(x => x.id === salvat)?.id || c[0]?.id || null)
+        if (prm.get('conv')) setSel(prm.get('conv'))
         if (!c.length) setIncarc(false)
       } catch (e) { toast(mesajEroare(e, 'Încărcare adrese'), 'error'); setIncarc(false) }
       getClienti().then(setClienti).catch(() => {})
@@ -298,7 +309,7 @@ export default function Comunicare() {
           )}
           {arataFir && (
             conv ? <Fir conv={conv} mobil={mobil} onInapoi={() => setSel(null)} casuta={casuta} client={conv.alt?.adresa ? clientDupaAdresa.get(conv.alt.adresa) : null} toast={toast} onTrimis={dupaTrimis}
-              org={{ meta: conv.meta, comentarii: conv.comentarii, stare: conv.stare, director, myUid: user?.uid, myName: numeMeu, etichete: etichetePos, clienti, furnizori, clientSugerat: conv.alt?.adresa ? { id: clientIdDupaAdresa.get(conv.alt.adresa), nume: clientDupaAdresa.get(conv.alt.adresa) } : null, onMeta: (p) => salveazaMeta(conv.id, p), onComentariu: (t) => adaugaComentariu(conv.id, t) }}
+              org={{ meta: conv.meta, comentarii: conv.comentarii, stare: conv.stare, director, myUid: user?.uid, myName: numeMeu, etichete: etichetePos, clienti, furnizori, clientSugerat: conv.alt?.adresa ? { id: clientIdDupaAdresa.get(conv.alt.adresa), nume: clientDupaAdresa.get(conv.alt.adresa) } : null, onSarcina: () => setSarcinaNoua({ titlu: conv.subiect, legat: conv.meta?.legat || null, atribuit: conv.meta?.atribuit || null, legatEmail: { casutaId, convId: conv.id, subiect: conv.subiect } }), onMeta: (p) => salveazaMeta(conv.id, p), onComentariu: (t) => adaugaComentariu(conv.id, t) }}
               cos={cos} isAdmin={isAdmin} onMutaCos={mutaCos} onRestaureaza={restaureaza} onStergeDef={stergeDef} />
               : <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}><i className="ti ti-mail-opened" style={{ fontSize: 36, color: 'var(--gold)' }} /><p style={{ marginTop: 8 }}>Alege o conversație din listă sau scrie un mesaj nou.</p></div>
           )}
@@ -307,6 +318,8 @@ export default function Comunicare() {
       {modalEtichete && <ModalEtichete lista={etichetePos} onClose={() => setModalEtichete(false)} onSalveaza={async (l) => {
         try { await saveEtichetePosibile(l); setEtichetePos(l.length ? l : ETICHETE_IMPLICITE); setModalEtichete(false) } catch (e) { toast(mesajEroare(e, 'Etichetele nu au fost salvate'), 'error') }
       }} />}
+      {sarcinaNoua && <FormSarcina init={sarcinaNoua} ctx={{ director: director.some(d => d.id === user?.uid) ? director : [...director, { id: user?.uid, nume: numeMeu }], clienti, furnizori, imobile, myUid: user?.uid, myName: numeMeu }}
+        onClose={() => setSarcinaNoua(null)} onSalvat={() => { setSarcinaNoua(null); toast('Sarcina a fost creată (vezi Comunicare → Sarcini).') }} />}
       {compune && <Compune st={compune} setSt={setCompune} casuta={casuta} sugestii={sugestii} toast={toast} onTrimis={(id) => { setCompune(null); dupaTrimis(id) }} />}
     </>
   )
@@ -403,6 +416,7 @@ function Organizare({ conv, org }) {
             className={`badge ${et.includes(t) ? 'badge-blue' : 'badge-gray'}`} style={{ cursor: 'pointer', border: 'none', opacity: et.includes(t) ? 1 : .6 }}>{t}</button>
         ))}
       </span>
+      <button className="btn btn-ghost btn-sm" onClick={org.onSarcina}><i className="ti ti-checklist" /> Sarcină</button>
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
         {meta?.legat ? (
           <span className="badge badge-blue">{meta.legat.tip === 'furnizor' ? 'Furnizor' : 'Client'}: {meta.legat.nume} <button onClick={() => onMeta({ legat: null })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }} aria-label="Elimină legătura"><i className="ti ti-x" /></button></span>
@@ -424,6 +438,7 @@ function Comentarii({ org }) {
   const [trimite, setTrimite] = useState(false)
   const lista = org.comentarii
   const adauga = async () => { if (!t.trim()) return; setTrimite(true); await org.onComentariu(t.trim()); setT(''); setTrimite(false) }
+  const colegi = org.director.filter(d => d.id !== org.myUid)
   return (
     <div style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', background: '#FFFBEF' }}>
       <div style={{ fontSize: 12, color: 'var(--amber, #8a6d00)', fontWeight: 600, marginBottom: 6 }}><i className="ti ti-lock" /> Comentarii interne — nu se trimit pe e-mail</div>
@@ -434,7 +449,9 @@ function Comentarii({ org }) {
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>
-        <textarea value={t} onChange={e => setT(e.target.value)} rows={2} placeholder="Scrie un comentariu pentru colegi…" style={{ flex: 1, resize: 'vertical' }} />
+        <textarea value={t} onChange={e => setT(e.target.value)} rows={2} placeholder="Scrie un comentariu pentru colegi… (@Nume notifică un coleg)" style={{ flex: 1, resize: 'vertical' }} />
+        <select value="" onChange={e => { if (e.target.value) setT(x => `${x}${x && !x.endsWith(' ') ? ' ' : ''}@${e.target.value} `) }} style={{ width: 100, alignSelf: 'flex-end' }}>
+          <option value="">@ coleg</option>{colegi.map(d => <option key={d.id} value={d.nume}>{d.nume}</option>)}</select>
         <button className="btn btn-ghost" style={{ alignSelf: 'flex-end' }} onClick={adauga} disabled={trimite}><i className="ti ti-send" /></button>
       </div>
     </div>

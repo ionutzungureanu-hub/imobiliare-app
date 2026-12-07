@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getFacturiUtilitati, getLocuriConsum, getIndexuriPrimite, getFacturariPeStatus } from '../../../shared/firebase/firestore'
+import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getFacturiUtilitati, getLocuriConsum, getIndexuriPrimite, getFacturariPeStatus, getSarcini } from '../../../shared/firebase/firestore'
 import { esteActiv, azi } from '../services/registruUtils'
 import { facturiAsteptate } from '../services/facturiLipsa'
 import { luna0, numeLuna, sumarDeEmis, fmtD } from '../../facturare/services/facturareUtils'
@@ -64,6 +64,9 @@ const zileLa = (d) => Math.ceil((new Date(d + 'T12:00:00') - new Date(azi() + 'T
 // dacă una eșuează, restul se afișează.
 function Alerte({ navigate, vizibil, isAdmin }) {
   const [d, setD] = useState(null)
+  const { user: utilizator } = useAuth()
+  const [sarcini, setSarcini] = useState([])
+  useEffect(() => { getSarcini().then(l => setSarcini(l.filter(s => s.stare !== 'gata' && s.atribuit?.uid === utilizator?.uid))).catch(() => {}) }, [utilizator?.uid])
   const luna = luna0()
 
   useEffect(() => {
@@ -131,6 +134,11 @@ function Alerte({ navigate, vizibil, isAdmin }) {
     <strong>{restante.length}</strong> {restante.length === 1 ? 'factură restantă' : 'facturi restante'} (scadență depășită), în total <strong>{restante.reduce((s, f) => s + (Number(f.total) || 0), 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })} RON</strong></Linie>)
   if ((d.lipsa?.length ?? 0) > 0) alerte.push(<Linie key="lipsa" icon="ti-mail-off" culoare="var(--amber)" to="/rapoarte?tab=refacturare">
     <strong>{d.lipsa.length}</strong> {d.lipsa.length === 1 ? 'factură așteptată nu a sosit' : 'facturi așteptate nu au sosit'}: {d.lipsa.slice(0, 3).map(x => `${x.loc.furnizor || 'furnizor'} (ultima ${fmtD(x.ultima)})`).join(', ')}{d.lipsa.length > 3 ? '…' : ''}</Linie>)
+  if (sarcini.length) {
+    const intarz = sarcini.filter(s => s.termen && s.termen < azi()).length
+    alerte.push(<Linie key="sarc" icon="ti-checklist" culoare={intarz ? 'var(--red)' : 'var(--blue)'} to="/sarcini">
+      <strong>{sarcini.length}</strong> {sarcini.length === 1 ? 'sarcină deschisă' : 'sarcini deschise'} atribuite ție{intarz > 0 && <> · <strong>{intarz}</strong> cu termen depășit</>}</Linie>)
+  }
   if ((d.indexuri?.length ?? 0) > 0) alerte.push(<Linie key="ixv" icon="ti-checks" culoare="var(--blue)" to="/citire?tab=validare">
     <strong>{d.indexuri.length}</strong> indexuri primite de la chiriași, de validat</Linie>)
 

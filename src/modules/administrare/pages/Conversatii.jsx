@@ -4,7 +4,7 @@ import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import {
-  getCasute, getMesajeCasuta, getMetaConversatii, getClienti, getFurnizori, getFacturiUtilitati, getComunicari, getIndexuriPrimite,
+  getCasute, getMesajeCasuta, getMetaConversatii, getSarcini, getClienti, getFurnizori, getFacturiUtilitati, getComunicari, getIndexuriPrimite,
   getEmailuriClient, getNoteClient, addNota, getNoteFurnizor, addNotaFurnizor,
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
@@ -19,8 +19,8 @@ const dataTxt = (t) => t ? new Date(t).toLocaleString('ro-RO', { day: '2-digit',
 const adreseMesaj = (m) => [m.de?.adresa, ...(m.catre || []).map(x => x?.adresa), ...(m.cc || []).map(x => x?.adresa)].map(norm).filter(Boolean)
 const domeniu = (a) => a.split('@')[1] || ''
 
-const ICON = { 'email-in': 'ti-mail-down', 'email-out': 'ti-mail-forward', trimis: 'ti-send', portal: 'ti-gauge', factura: 'ti-file-invoice', nota: 'ti-pencil' }
-const ETICHETA = { 'email-in': 'E-mail primit', 'email-out': 'E-mail trimis', trimis: 'Trimis din aplicație', portal: 'Din portal', factura: 'Factură', nota: 'Notă internă' }
+const ICON = { 'email-in': 'ti-mail-down', 'email-out': 'ti-mail-forward', trimis: 'ti-send', sarcina: 'ti-checklist', portal: 'ti-gauge', factura: 'ti-file-invoice', nota: 'ti-pencil' }
+const ETICHETA = { 'email-in': 'E-mail primit', 'email-out': 'E-mail trimis', trimis: 'Trimis din aplicație', sarcina: 'Sarcină', portal: 'Din portal', factura: 'Factură', nota: 'Notă internă' }
 
 export default function Conversatii({ tip }) {
   const toast = useToast()
@@ -34,6 +34,7 @@ export default function Conversatii({ tip }) {
   const [comunicari, setComunicari] = useState([])
   const [indexuri, setIndexuri] = useState([])
   const [facturi, setFacturi] = useState([])
+  const [sarcini, setSarcini] = useState([])
   const [sel, setSel] = useState(null)
   const [detaliu, setDetaliu] = useState({ emailuri: [], note: [] })
   const [cauta, setCauta] = useState('')
@@ -46,6 +47,7 @@ export default function Conversatii({ tip }) {
     setSel(null); setIncarc(true)
     ;(async () => {
       try {
+        getSarcini().then(setSarcini).catch(() => {})
         const [lista, casute] = await Promise.all([clienti ? getClienti() : getFurnizori(), getCasute().catch(() => [])])
         const ord = lista.filter(x => x.activ !== false).sort((a, b) => String(a.nume).localeCompare(String(b.nume)))
         setEntitati(ord)
@@ -105,8 +107,9 @@ export default function Conversatii({ tip }) {
     } else {
       for (const f of facturi) if (seMatchFurnizor(sel.nume, f.furnizor)) ev.push({ t: ms(f.dataEmitere) || ms(f.creatLa), tip: 'factura', titlu: `Factură ${f.serie || ''} ${f.nrFactura || ''}`.trim(), text: `${Number(f.totalCuTva || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2 })} lei${f.scadenta ? ' · scadentă ' + f.scadenta : ''}${f.plata ? ' · plătită' : ''}`, meta: f.codClient || '' })
     }
+    for (const s of sarcini) if (s.legat?.id === sel.id && s.legat?.tip === (clienti ? 'client' : 'furnizor')) ev.push({ t: sec(s.creatLa) * 1000, tip: 'sarcina', titlu: s.titlu, text: `${{ de_facut: 'De făcut', lucru: 'În lucru', gata: 'Gata' }[s.stare] || s.stare} · ${s.atribuit?.nume || 'neatribuită'}${s.termen ? ' · termen ' + s.termen.split('-').reverse().join('.') : ''}`, meta: '' })
     return ev.sort((a, b) => b.t - a.t)
-  }, [sel, mesaje, legaturi, detaliu, comunicari, indexuri, facturi])
+  }, [sel, mesaje, legaturi, detaliu, comunicari, indexuri, facturi, sarcini])
 
   const adaugaNota = async () => {
     if (!nota.trim() || !sel) return

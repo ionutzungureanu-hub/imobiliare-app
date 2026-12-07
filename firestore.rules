@@ -235,6 +235,32 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isAdmin();
     }
+    // Sarcini: fără imobil = toată echipa activă; cu imobil = cine are acces la acel imobil
+    function sarcinaAcc(sid) {
+      return isActive() && sid is string && exists(/databases/$(database)/documents/sarcini/$(sid))
+        && (isAdmin() || get(/databases/$(database)/documents/sarcini/$(sid)).data.get('imobilId', '') == ''
+            || nivel(get(/databases/$(database)/documents/sarcini/$(sid)).data.get('imobilId', null)) >= 1);
+    }
+    match /sarcini/{id} {
+      allow read:   if isAdmin() || (isActive() && resource.data.get('imobilId', '') == '') || nivel(resource.data.get('imobilId', null)) >= 1;
+      allow create: if request.resource.data.creatDe == request.auth.uid
+                    && (isAdmin() || (isActive() && request.resource.data.get('imobilId', '') == '') || nivel(request.resource.data.get('imobilId', null)) >= 1);
+      allow update: if isAdmin() || (isActive() && resource.data.get('imobilId', '') == '') || nivel(resource.data.get('imobilId', null)) >= 1;
+      allow delete: if isAdmin() || (isActive() && resource.data.get('creatDe', '') == request.auth.uid);
+    }
+    match /comentarii_sarcini/{id} {
+      allow read:   if sarcinaAcc(resource.data.get('sarcinaId', null));
+      allow create: if sarcinaAcc(request.resource.data.get('sarcinaId', null)) && request.resource.data.autorUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // Notificări: oricine activ poate trimite una colegilor; doar destinatarul o citește / marchează citită / șterge
+    match /notificari/{id} {
+      allow read:   if isActive() && resource.data.pentruUid == request.auth.uid;
+      allow create: if isActive() && request.resource.data.deUid == request.auth.uid;
+      allow update: if isActive() && resource.data.pentruUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['citita']);
+      allow delete: if isActive() && resource.data.pentruUid == request.auth.uid;
+    }
     // Colegii (nume afișat pentru atribuiri): fiecare își scrie doar propria înregistrare
     match /directory/{uid} {
       allow read:   if isActive();
