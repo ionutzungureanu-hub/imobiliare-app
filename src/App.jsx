@@ -28,15 +28,16 @@ const PortalChiriasi                                 = lazy(() => import('./modu
 
 // ── Modul Facturare (lazy-loaded) ──────────────────────────────
 const Facturi                = lazy(() => import('./modules/facturare/pages/Facturi'))
-const EntitatiEmitente           = lazy(() => import('./modules/facturare/pages/EntitatiEmitente'))
 const LocuriConsum = lazy(() => import('./modules/administrare/pages/LocuriConsum'))
 const FacturiUtilitati = lazy(() => import('./modules/administrare/pages/FacturiUtilitati'))
 const FisaLunii = lazy(() => import('./modules/administrare/pages/FisaLunii'))
 const Furnizori = lazy(() => import('./modules/administrare/pages/Furnizori'))
+const Firme = lazy(() => import('./modules/administrare/pages/Firme'))
+const PaginaDePrimit = lazy(() => import('./modules/administrare/pages/DateUtilitati').then(m => ({ default: m.PaginaDePrimit })))
+const PaginaDePlatit = lazy(() => import('./modules/administrare/pages/DateUtilitati').then(m => ({ default: m.PaginaDePlatit })))
 const CartonasSetari = lazy(() => import('./modules/administrare/pages/CartonasSetari'))
 const FacturiTest = lazy(() => import('./modules/administrare/pages/FacturiTest'))
 const IstoricModificari          = lazy(() => import('./modules/administrare/pages/IstoricVerificare'))
-const RegistruFirme              = lazy(() => import('./modules/administrare/pages/RegistruFirme'))
 const Comunicare                 = lazy(() => import('./modules/administrare/pages/Comunicare'))
 const AdreseEmail                = lazy(() => import('./modules/administrare/pages/AdreseEmail'))
 
@@ -121,8 +122,10 @@ export default function App() {
               <Route path="cartonas"         element={<Garda k="cartonas"><CartonasSetari /></Garda>} />
               <Route path="facturi-test"     element={<Garda k="facturi_test"><FacturiTest /></Garda>} />
               <Route path="audit"            element={<Garda k="audit"><IstoricModificari /></Garda>} />
-              <Route path="firme"            element={<Garda k="firme"><RegistruFirme /></Garda>} />
-              <Route path="entitati"         element={<Garda k="entitati"><EntitatiEmitente /></Garda>} />
+              <Route path="firme"            element={<Garda k="firme"><Firme /></Garda>} />
+              <Route path="entitati"         element={<Navigate to="/firme?tab=date" replace />} />
+              <Route path="de-primit"        element={<Garda k="de_primit"><PaginaDePrimit /></Garda>} />
+              <Route path="de-platit"        element={<Garda k="de_platit"><PaginaDePlatit /></Garda>} />
               <Route path="furnizori"        element={<Garda k="furnizori"><Furnizori /></Garda>} />
               <Route path="comunicare"       element={<Garda k="comunicare"><Comunicare /></Garda>} />
               <Route path="adrese-email"     element={<Garda k="casute"><AdreseEmail /></Garda>} />

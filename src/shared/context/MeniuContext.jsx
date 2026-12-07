@@ -9,7 +9,7 @@ const platformaCurenta = () => (typeof window !== 'undefined' && window.innerWid
 
 // Meniul decide ce se vede: meniu standard + excepții pe persoană, separat pentru desktop / mobil / Acasă.
 export function MeniuProvider({ children }) {
-  const { user, isAdmin, casuteIds } = useAuth()
+  const { user, isAdmin, casuteIds, entitatiIds } = useAuth()
   const [cfg, setCfg]     = useState({})
   const [ready, setReady] = useState(false)
   const [platforma, setPlatforma] = useState(platformaCurenta())
@@ -28,7 +28,12 @@ export function MeniuProvider({ children }) {
   useEffect(() => { setReady(false); incarca() }, [incarca])
 
   // Comunicarea apare doar celor care au drept pe cel puțin o adresă de e-mail (stabilit de administrator)
-  const vizibil = (key, p = platforma) => (key === 'comunicare' && !isAdmin && !(casuteIds || []).length) ? false : esteVizibil(cfg, user?.uid, isAdmin, key, p)
+  // Firmele: doar cine are acces la cel puțin una (accesul îl dă administratorul pe fiecare firmă)
+  const vizibil = (key, p = platforma) => {
+    if (key === 'comunicare' && !isAdmin && !(casuteIds || []).length) return false
+    if (key === 'firme' && !isAdmin && !(entitatiIds || []).length) return false
+    return esteVizibil(cfg, user?.uid, isAdmin, key, p)
+  }
   // Vizibilitate pentru o adresă (pagini, rezultate de căutare, cartonașe)
   const vizibilCale = (cale, p = platforma) => {
     const m = moduleDinCale(cale)

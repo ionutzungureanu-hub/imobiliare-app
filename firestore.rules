@@ -125,7 +125,10 @@ service cloud.firestore {
     // Firmele care facturează: le văd doar persoanele din acces[]; le configurează doar administratorul (fără chei secrete aici)
     match /entitati_emitente/{id} {
       allow read:  if isAdmin() || (isActive() && request.auth.uid in resource.data.get('acces', []));
-      allow write: if isAdmin();
+      // Firme noi, ștergerea și lista de acces: doar administratorul. Cine are acces la firmă îi poate modifica datele.
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isActive() && request.auth.uid in resource.data.get('acces', [])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['acces']));
     }
     // Evidența chiriilor facturate lunar (câte un document pe contract și lună): acces pe imobil ȘI pe firmă
     match /facturari_lunare/{id}  {

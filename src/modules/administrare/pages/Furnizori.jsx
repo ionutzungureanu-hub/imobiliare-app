@@ -8,8 +8,6 @@ import { getFurnizori, addFurnizor, updateFurnizor, deleteFurnizor, getLocuriCon
 import { mesajEroare } from '../../../shared/utils/eroare'
 import LocuriConsum, { CATEGORII } from './LocuriConsum'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
-import DePlatit from './DePlatit'
-import DePrimit from './DePrimit'
 import { facturiLoc, stareLuna, lunaCurenta } from '../services/frecventaFacturi'
 
 const UZUALI = [
@@ -40,7 +38,6 @@ export default function Furnizori() {
   const [incarc, setIncarc] = useState(true)
   const [deschis, setDeschis] = useState(null)
   const [tab, setTab] = useState('Date')
-  const [vedere, setVedere] = useState('furnizori') // 'furnizori' | 'deplatit'
   const [form, setForm] = useState(null)
   const [editId, setEditId] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -108,14 +105,7 @@ export default function Furnizori() {
         {isAdmin && !furn && <button className="btn btn-primary btn-sm" onClick={() => deschide()}><i className="ti ti-plus" /> Furnizor</button>}
       </Topbar>
       <div className="content">
-        {!furn && <Taburi activ={vedere} onSchimba={setVedere} taburi={[{ key: 'furnizori', label: 'Furnizori' }, { key: 'locuri', label: 'Locuri de consum' }, { key: 'deprimit', label: 'De primit' }, { key: 'deplatit', label: 'De plătit' }]} />}
-        {!furn && vedere === 'deplatit' && !incarc && (
-          <DePlatit facturi={facturi} locuri={locuri} imobile={imobile} onSchimbat={incarca}
-            contPlata={(f) => lista.find(x => seMatch(x.nume, f.furnizor))?.contPlata || ''} />
-        )}
-        {!furn && vedere === 'locuri' && !incarc && <LocuriConsum incorporat locuri={locuri} facturi={facturi} onSchimbat={incarca} />}
-        {!furn && vedere === 'deprimit' && !incarc && <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}
-        {!furn && vedere === 'furnizori' && (
+        {!furn && (
           <div className="card">
             {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
               <div className="empty">
