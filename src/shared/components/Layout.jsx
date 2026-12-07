@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
 import ErrorBoundary from './ErrorBoundary'
-import { numarIndexuriPrimite, numarMesajeNecitite, getCasute } from '../firebase/firestore'
+import { numarIndexuriPrimite, numarMesajeNecitite, numarNotificari, getCasute } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
 import { moduleDinCale } from '../config/moduleCatalog'
 import { pornesteAccesibilitate } from '../utils/accesibilitate'
@@ -61,7 +61,9 @@ export default function Layout() {
     })()
     return () => { viu = false }
   }, [location.pathname, isAdmin, (casuteIds || []).join(',')])
-  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'comunicare' ? necitite : 0
+  const [notif, setNotif] = useState(0)
+  useEffect(() => { numarNotificari().then(setNotif).catch(() => {}) }, [location.pathname])
+  const nrBadge = (b) => b === 'indexuri' ? inAsteptare : b === 'comunicare' ? necitite : b === 'sarcini' ? notif : 0
   const { moduleMeniu, bara } = useMeniu()
   // Meniul decide ce se vede (Setări → Administrare meniu)
   const nav = moduleMeniu().map(m => ({ key: m.key, to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
@@ -200,7 +202,7 @@ function getPageTitle(path) {
   const map = {
     '/dashboard': 'Dashboard', '/clienti': 'Lista clienți',
     '/spatii': 'Imobile și spații', '/utilitati': 'Utilități',
-    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/de-primit': 'De primit', '/de-platit': 'De plătit', '/firme': 'Firme', '/extras-banca': 'Import extras de cont', '/comunicare-clienti': 'Comunicare clienți', '/comunicare-furnizori': 'Comunicare furnizori', '/locuri-consum': 'Locuri de consum', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
+    '/utilitati-mobile': 'Citire rapidă', '/citire': 'Indexuri consum', '/facturi': 'Facturi', '/facturi-utilitati': 'Facturi utilități primite', '/de-primit': 'De primit', '/de-platit': 'De plătit', '/firme': 'Firme', '/sarcini': 'Sarcini', '/extras-banca': 'Import extras de cont', '/comunicare-clienti': 'Comunicare clienți', '/comunicare-furnizori': 'Comunicare furnizori', '/locuri-consum': 'Locuri de consum', '/fisa-lunii': 'Registru lunar', '/locuri-consum': 'Locuri de consum', '/audit': 'Istoric și verificare', '/entitati': 'Firme emitente', '/facturi-test': 'Test extragere facturi', '/cartonas': 'Cartonaș consumuri',
     '/nota-calcul': 'Notă de calcul',
     '/validare-indexuri': 'Validare indexuri',
     '/biblioteca': 'Arhivă documente', '/contracte': 'Contracte', '/rapoarte': 'Rapoarte',

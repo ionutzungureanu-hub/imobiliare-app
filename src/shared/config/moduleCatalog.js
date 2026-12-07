@@ -26,6 +26,7 @@ export const MODULE = [
   { key: 'comunicare', to: '/comunicare', paths: ['/comunicare'], icon: 'ti-mail', label: 'E-mail', section: 'Comunicare', badge: 'comunicare', def: { d: true, m: true, h: false } },
   { key: 'conv_clienti',   to: '/comunicare-clienti',   paths: ['/comunicare-clienti'],   icon: 'ti-users', label: 'Clienți', section: 'Comunicare', def: { d: true, m: false, h: false } },
   { key: 'conv_furnizori', to: '/comunicare-furnizori', paths: ['/comunicare-furnizori'], icon: 'ti-truck-delivery', label: 'Furnizori', section: 'Comunicare', def: { d: true, m: false, h: false } },
+  { key: 'sarcini', to: '/sarcini', paths: ['/sarcini'], icon: 'ti-checklist', label: 'Sarcini', section: 'Comunicare', badge: 'sarcini', def: { d: true, m: true, h: false } },
   { key: 'portal',      to: '/portal-chiriasi',    paths: ['/portal-chiriasi'], icon: 'ti-link', label: 'Portal chiriași', section: 'Comunicare', def: { d: true, m: true, h: true } },
 
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
