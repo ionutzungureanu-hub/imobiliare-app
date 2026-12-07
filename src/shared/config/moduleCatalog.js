@@ -28,6 +28,7 @@ export const MODULE = [
 
   { key: 'biblioteca',  to: '/biblioteca',         paths: ['/biblioteca'], icon: 'ti-archive', label: 'Arhivă documente', section: 'Arhivă documente', def: { d: true, m: true, h: true } },
   { key: 'rapoarte',    to: '/rapoarte',           paths: ['/rapoarte'], icon: 'ti-chart-bar', label: 'Rapoarte', section: 'Rapoarte', def: { d: true, m: false, h: true } },
+  { key: 'extras_banca', to: '/extras-banca', paths: ['/extras-banca'], icon: 'ti-building-bank', label: 'Import extras de cont', section: 'Firme', def: { d: true, m: false, h: false } },
   { key: 'firme',      to: '/firme',             paths: ['/firme', '/entitati'], icon: 'ti-building-bank', label: 'Firme', section: 'Firme', def: { d: true, m: false, h: false } },
 
   { key: 'utilizatori', to: '/utilizatori',        paths: ['/utilizatori'], icon: 'ti-user-cog', label: 'Utilizatori și acces', section: 'Administrare', adminOnly: true, fix: true, def: { d: true, m: false, h: true } },

@@ -32,6 +32,7 @@ const LocuriConsum = lazy(() => import('./modules/administrare/pages/LocuriConsu
 const FacturiUtilitati = lazy(() => import('./modules/administrare/pages/FacturiUtilitatiHub'))
 const FisaLunii = lazy(() => import('./modules/administrare/pages/FisaLunii'))
 const Furnizori = lazy(() => import('./modules/administrare/pages/Furnizori'))
+const ExtrasBanca = lazy(() => import('./modules/administrare/pages/ExtrasBanca'))
 const Firme = lazy(() => import('./modules/administrare/pages/Firme'))
 const CartonasSetari = lazy(() => import('./modules/administrare/pages/CartonasSetari'))
 const FacturiTest = lazy(() => import('./modules/administrare/pages/FacturiTest'))
@@ -120,6 +121,7 @@ export default function App() {
               <Route path="cartonas"         element={<Garda k="cartonas"><CartonasSetari /></Garda>} />
               <Route path="facturi-test"     element={<Garda k="facturi_test"><FacturiTest /></Garda>} />
               <Route path="audit"            element={<Garda k="audit"><IstoricModificari /></Garda>} />
+              <Route path="extras-banca"       element={<Garda k="extras_banca"><ExtrasBanca /></Garda>} />
               <Route path="firme"            element={<Garda k="firme"><Firme /></Garda>} />
               <Route path="entitati"         element={<Navigate to="/firme?tab=date" replace />} />
               <Route path="de-primit"        element={<Navigate to="/facturi-utilitati?tab=deprimit" replace />} />
