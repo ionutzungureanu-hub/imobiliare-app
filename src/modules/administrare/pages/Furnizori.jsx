@@ -6,9 +6,11 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { getFurnizori, addFurnizor, updateFurnizor, deleteFurnizor, getLocuriConsum, getFacturiUtilitati } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
-import { CATEGORII } from './LocuriConsum'
+import LocuriConsum, { CATEGORII } from './LocuriConsum'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 import DePlatit from './DePlatit'
+import DePrimit from './DePrimit'
+import { facturiLoc, stareLuna, lunaCurenta } from '../services/frecventaFacturi'
 
 const UZUALI = [
   { nume: 'PPC', categorii: ['energie', 'gaz'], domenii: ['ppcgroup.com', 'ppcenergy.ro'] },
@@ -58,6 +60,14 @@ export default function Furnizori() {
   const locuriF = useMemo(() => furn ? locuri.filter(l => seMatch(l.furnizor, furn.nume)) : [], [furn, locuri])
   const facturiF = useMemo(() => furn ? facturi.filter(f => seMatch(f.furnizor, furn.nume)).sort((a, b) => String(b.dataEmitere || '').localeCompare(String(a.dataEmitere || ''))) : [], [furn, facturi])
 
+  // Pe furnizor: câte imobile / locuri are, câte facturi se așteaptă luna aceasta și câte au venit
+  const rezumat = (f) => {
+    const l = locuri.filter(x => seMatch(x.furnizor, f.nume))
+    const luna = lunaCurenta()
+    const st = l.map(x => stareLuna(x, facturiLoc(x, facturi), luna)).filter(r => r.asteptata)
+    const ultima = facturi.filter(x => seMatch(x.furnizor, f.nume)).map(x => String(x.dataEmitere || '').slice(0, 10)).sort().pop()
+    return { imobile: [...new Set(l.map(x => numeImobil(x.imobilId)))], locuri: l.length, asteptate: st.length, primite: st.filter(r => r.stare === 'primita').length, ultima }
+  }
   const deschide = (f = null) => {
     setEditId(f?.id || null)
     setForm(f ? { ...gol(), ...f, domeniiText: (f.domenii || []).join('\n') } : gol())
@@ -98,11 +108,13 @@ export default function Furnizori() {
         {isAdmin && !furn && <button className="btn btn-primary btn-sm" onClick={() => deschide()}><i className="ti ti-plus" /> Furnizor</button>}
       </Topbar>
       <div className="content">
-        {!furn && <Taburi activ={vedere} onSchimba={setVedere} taburi={[{ key: 'furnizori', label: 'Furnizori' }, { key: 'deplatit', label: 'De plătit' }]} />}
+        {!furn && <Taburi activ={vedere} onSchimba={setVedere} taburi={[{ key: 'furnizori', label: 'Furnizori' }, { key: 'locuri', label: 'Locuri de consum' }, { key: 'deprimit', label: 'De primit' }, { key: 'deplatit', label: 'De plătit' }]} />}
         {!furn && vedere === 'deplatit' && !incarc && (
           <DePlatit facturi={facturi} locuri={locuri} imobile={imobile} onSchimbat={incarca}
             contPlata={(f) => lista.find(x => seMatch(x.nume, f.furnizor))?.contPlata || ''} />
         )}
+        {!furn && vedere === 'locuri' && !incarc && <LocuriConsum incorporat locuri={locuri} facturi={facturi} onSchimbat={incarca} />}
+        {!furn && vedere === 'deprimit' && !incarc && <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}
         {!furn && vedere === 'furnizori' && (
           <div className="card">
             {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
@@ -113,13 +125,16 @@ export default function Furnizori() {
               </div>
             ) : (
               <table>
-                <thead><tr><th>Furnizor</th><th>Servicii</th><th>Domenii e-mail</th><th>Stare</th></tr></thead>
+                <thead><tr><th>Furnizor</th><th>Servicii</th><th>Imobile</th><th>Locuri</th><th>Luna aceasta</th><th>Ultima factură</th><th>Stare</th></tr></thead>
                 <tbody>
                   {lista.map(f => (
                     <tr key={f.id} style={{ cursor: 'pointer', opacity: f.activ === false ? .55 : 1 }} onClick={() => { setDeschis(f.id); setTab('Date') }}>
                       <td><b>{f.nume}</b></td>
                       <td>{(f.categorii || []).map(et).join(', ') || '–'}</td>
-                      <td style={{ fontSize: 12, color: '#666' }}>{(f.domenii || []).join(', ') || '–'}</td>
+                      <td title={rezumat(f).imobile.join(', ')}>{rezumat(f).imobile.length || '–'}</td>
+                      <td>{rezumat(f).locuri || '–'}</td>
+                      <td>{rezumat(f).asteptate ? `${rezumat(f).primite} din ${rezumat(f).asteptate} primite` : '–'}</td>
+                      <td style={{ fontSize: 12 }}>{rezumat(f).ultima ? zi(rezumat(f).ultima) : '–'}</td>
                       <td>{f.activ === false ? 'Inactiv' : 'Activ'}</td>
                     </tr>
                   ))}
@@ -141,7 +156,7 @@ export default function Furnizori() {
                   <button className="btn btn-danger btn-sm" onClick={() => sterge(furn)}><i className="ti ti-trash" /></button>
                 </span>}
               </div>
-              <div style={{ padding: '10px 12px 0' }}><Taburi activ={tab} onSchimba={setTab} style={{ marginBottom: 0 }} taburi={['Date', 'Locuri de consum', 'Facturi primite', 'Acte'].map(t => ({ key: t, label: t }))} /></div>
+              <div style={{ padding: '10px 12px 0' }}><Taburi activ={tab} onSchimba={setTab} style={{ marginBottom: 0 }} taburi={['Date', 'Imobile', 'Facturi primite', 'Acte'].map(t => ({ key: t, label: t }))} /></div>
               <div style={{ padding: 16, fontSize: 14, lineHeight: 1.9 }}>
                 {tab === 'Date' && (
                   <>
@@ -152,12 +167,7 @@ export default function Furnizori() {
                     {furn.observatii && <div><b>Observații:</b> {furn.observatii}</div>}
                   </>
                 )}
-                {tab === 'Locuri de consum' && (locuriF.length === 0 ? <span style={{ color: '#666' }}>Niciun loc de consum legat de acest furnizor (se leagă după numele furnizorului din „Locuri de consum”).</span> : (
-                  <table>
-                    <thead><tr><th>Imobil</th><th>Serviciu</th><th>Cod client</th><th>Cod loc consum / POD</th></tr></thead>
-                    <tbody>{locuriF.map(l => <tr key={l.id}><td>{numeImobil(l.imobilId)}</td><td>{et(l.categorie)}</td><td>{l.codClient || '–'}</td><td style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || '–'}</td></tr>)}</tbody>
-                  </table>
-                ))}
+                {tab === 'Imobile' && <LocuriConsum incorporat furnizor={furn.nume} locuri={locuri} facturi={facturi} onSchimbat={incarca} />}
                 {tab === 'Acte' && <DocumenteEntitate entityType="furnizor" entityId={furn.id} entityNume={furn.nume} tip="furnizor" poate={isAdmin} />}
                 {tab === 'Facturi primite' && (facturiF.length === 0 ? <span style={{ color: '#666' }}>Nicio factură primită de la acest furnizor.</span> : (
                   <table>

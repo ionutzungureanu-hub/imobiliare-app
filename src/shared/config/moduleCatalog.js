@@ -18,7 +18,7 @@ export const MODULE = [
 
   { key: 'spatii',      to: '/spatii',             paths: ['/spatii'], icon: 'ti-building', label: 'Imobile și spații', section: 'Imobile', def: { d: true, m: false, h: true } },
   { key: 'contracte',   to: '/contracte',          paths: ['/contracte'], icon: 'ti-file-text', label: 'Contracte', section: 'Imobile', def: { d: true, m: false, h: true } },
-  { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Imobile', def: { d: true, m: false, h: false } },
+  { key: 'locuri_consum', to: '/locuri-consum', paths: ['/locuri-consum'], icon: 'ti-plug-connected', label: 'Locuri de consum', section: 'Imobile', def: { d: false, m: false, h: false } },
 
   { key: 'furnizori',   to: '/furnizori',          paths: ['/furnizori'], icon: 'ti-plug-connected', label: 'Furnizori', section: 'Furnizori', def: { d: true, m: false, h: false } },
   { key: 'facturi_utilitati', to: '/facturi-utilitati', paths: ['/facturi-utilitati'], icon: 'ti-mail-opened', label: 'Facturi primite', scurt: 'Utilități', section: 'Furnizori', def: { d: true, m: false, h: false } },
