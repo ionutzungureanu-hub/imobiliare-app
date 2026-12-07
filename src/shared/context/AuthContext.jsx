@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import { getUserProfile, getAccesUser, setScope, updateUserProfile, getEntitatiAccesUser, getCasuteAccesUser } from '../firebase/firestore'
+import { getUserProfile, getAccesUser, setScope, updateUserProfile, getEntitatiAccesUser, getCasuteAccesUser, upsertDirector } from '../firebase/firestore'
 import { setApelativ, adreseaza } from '../utils/apelativ'
 
 // Confirmările din aplicație se adresează direct: „Ionuț, ștergi contractul?”
@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
     setApelativ(prof?.apelativ || '')
     setProfile(prof)
     setAcces(acc)
+    if (activ) upsertDirector(u.uid, prof?.nume || prof?.numeAfisat || (u.email || '').split('@')[0], u.email || '').catch(() => {})
   }, [])
 
   useEffect(() => {

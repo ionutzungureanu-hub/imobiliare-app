@@ -4,7 +4,7 @@ import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
 import {
-  getCasute, getMesajeCasuta, getClienti, getFurnizori, getFacturiUtilitati, getComunicari, getIndexuriPrimite,
+  getCasute, getMesajeCasuta, getMetaConversatii, getClienti, getFurnizori, getFacturiUtilitati, getComunicari, getIndexuriPrimite,
   getEmailuriClient, getNoteClient, addNota, getNoteFurnizor, addNotaFurnizor,
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
@@ -30,6 +30,7 @@ export default function Conversatii({ tip }) {
   const clienti = tip === 'clienti'
   const [entitati, setEntitati] = useState([])
   const [mesaje, setMesaje] = useState([])
+  const [legaturi, setLegaturi] = useState(new Map()) // conversație → legătură aleasă manual în E-mail
   const [comunicari, setComunicari] = useState([])
   const [indexuri, setIndexuri] = useState([])
   const [facturi, setFacturi] = useState([])
@@ -51,6 +52,8 @@ export default function Conversatii({ tip }) {
         if (idDorit) setSel(ord.find(x => x.id === idDorit) || null)
         const grupuri = await Promise.all(casute.filter(c => c.activ !== false).map(c => getMesajeCasuta(c.id).catch(() => [])))
         setMesaje(grupuri.flat().filter(m => !m.sters))
+        const metas = await Promise.all(casute.filter(c => c.activ !== false).map(c => getMetaConversatii(c.id).catch(() => new Map())))
+        setLegaturi(new Map(metas.flatMap(m => [...m.entries()].filter(([, v]) => v.legat).map(([k, v]) => [k, v.legat]))))
         if (clienti) { const [c, i] = await Promise.all([getComunicari().catch(() => []), getIndexuriPrimite().catch(() => [])]); setComunicari(c); setIndexuri(i) }
         else setFacturi(await getFacturiUtilitati().catch(() => []))
       } catch (e) { toast(mesajEroare(e, 'Încărcare'), 'error') }
@@ -65,8 +68,8 @@ export default function Conversatii({ tip }) {
   const domeniiDe = (e) => clienti ? [] : (e.domenii || []).map(norm).filter(Boolean)
   const mesajeEntitate = (e) => {
     const ad = new Set(adreseDe(e)), dom = domeniiDe(e)
-    if (!ad.size && !dom.length) return []
-    return mesaje.filter(m => adreseMesaj(m).some(a => ad.has(a) || dom.some(d => domeniu(a) === d || domeniu(a).endsWith('.' + d))))
+    const legat = (m) => { const l = legaturi.get(m.conversatieId || m.id); return !!l && l.id === e.id && l.tip === (clienti ? 'client' : 'furnizor') }
+    return mesaje.filter(m => legat(m) || adreseMesaj(m).some(a => ad.has(a) || dom.some(d => domeniu(a) === d || domeniu(a).endsWith('.' + d))))
   }
 
   // ultima activitate pe e-mail → ordinea în listă
@@ -74,7 +77,7 @@ export default function Conversatii({ tip }) {
     const r = new Map()
     for (const e of entitati) { const l = mesajeEntitate(e); if (l.length) r.set(e.id, Math.max(...l.map(m => sec(m.data)))) }
     return r
-  }, [entitati, mesaje])
+  }, [entitati, mesaje, legaturi])
   const listaVizibila = useMemo(() => {
     const q = norm(cauta)
     return entitati.filter(e => !q || norm(e.nume).includes(q))
@@ -103,7 +106,7 @@ export default function Conversatii({ tip }) {
       for (const f of facturi) if (seMatchFurnizor(sel.nume, f.furnizor)) ev.push({ t: ms(f.dataEmitere) || ms(f.creatLa), tip: 'factura', titlu: `Factură ${f.serie || ''} ${f.nrFactura || ''}`.trim(), text: `${Number(f.totalCuTva || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2 })} lei${f.scadenta ? ' · scadentă ' + f.scadenta : ''}${f.plata ? ' · plătită' : ''}`, meta: f.codClient || '' })
     }
     return ev.sort((a, b) => b.t - a.t)
-  }, [sel, mesaje, detaliu, comunicari, indexuri, facturi])
+  }, [sel, mesaje, legaturi, detaliu, comunicari, indexuri, facturi])
 
   const adaugaNota = async () => {
     if (!nota.trim() || !sel) return

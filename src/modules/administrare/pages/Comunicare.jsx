@@ -4,7 +4,7 @@ import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
+import { getMetaConversatii, saveMetaConversatie, getComentariiEmail, addComentariuEmail, getDirector, getEtichetePosibile, saveEtichetePosibile, getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
 import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv, copiazaInArhiva } from '../../../shared/services/casuteService'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { useImobile } from '../../../shared/hooks/useImobile'
@@ -30,6 +30,10 @@ const dataScurta = (m) => {
 const marime = (b) => b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
 const numeP = (p) => (p?.nume || p?.adresa || '—')
 const listaAdrese = (t) => [...new Set(String(t || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))]
+export const ETICHETE_IMPLICITE = ['Chirii', 'Utilități', 'Contracte', 'Reparații', 'Facturi', 'Altele']
+const STARI = { nou: 'Nou', lucru: 'În lucru', rezolvat: 'Rezolvat' }
+const CULOARE_STARE = { nou: 'badge-blue', lucru: 'badge-amber', rezolvat: 'badge-green' }
+const initiala = (n) => String(n || '?').trim().charAt(0).toUpperCase()
 const reSubiect = (s) => /^\s*re\s*:/i.test(s) ? s : `Re: ${s}`
 
 export default function Comunicare() {
@@ -47,6 +51,37 @@ export default function Comunicare() {
   const [compune, setCompune] = useState(null)
   const [cos, setCos] = useState(false) // vizualizare Coș (doar administrator)
   const loc = useLocation(), navigate = useNavigate()
+  const { user } = useAuth()
+  const [meta, setMeta] = useState(new Map())          // conversație → { stare, atribuit, etichete, legat }
+  const [comentarii, setComentarii] = useState([])
+  const [director, setDirector] = useState([])
+  const [etichetePos, setEtichetePos] = useState(ETICHETE_IMPLICITE)
+  const [furnizori, setFurnizori] = useState([])
+  const [fStare, setFStare] = useState('active')       // active | nou | lucru | rezolvat | toate
+  const [fAtrib, setFAtrib] = useState('toate')        // toate | mine | nea
+  const [fEticheta, setFEticheta] = useState('')
+  const [modalEtichete, setModalEtichete] = useState(false)
+  const numeMeu = director.find(d => d.id === user?.uid)?.nume || (user?.email || '').split('@')[0]
+  useEffect(() => {
+    getDirector().then(setDirector).catch(() => {})
+    getEtichetePosibile().then(l => l && l.length && setEtichetePos(l)).catch(() => {})
+    getFurnizori().then(setFurnizori).catch(() => {})
+  }, [])
+  useEffect(() => {
+    if (!casutaId) return
+    setMeta(new Map()); setComentarii([])
+    getMetaConversatii(casutaId).then(setMeta).catch(() => {})
+    getComentariiEmail(casutaId).then(setComentarii).catch(() => {})
+  }, [casutaId])
+  const salveazaMeta = async (convId, patch) => {
+    setMeta(m => new Map(m).set(convId, { ...(m.get(convId) || {}), ...patch }))
+    try { await saveMetaConversatie(casutaId, convId, patch) }
+    catch (e) { toast(mesajEroare(e, 'Modificarea nu a fost salvată'), 'error'); getMetaConversatii(casutaId).then(setMeta).catch(() => {}) }
+  }
+  const adaugaComentariu = async (convId, text) => {
+    try { await addComentariuEmail(casutaId, convId, text, numeMeu); setComentarii(await getComentariiEmail(casutaId)) }
+    catch (e) { toast(mesajEroare(e, 'Comentariul nu a fost salvat'), 'error') }
+  }
   // „Mesaj nou” venit din Comunicare → Clienți / Furnizori: destinatarul vine precompletat
   useEffect(() => {
     const catre = loc.state?.catre
@@ -100,8 +135,19 @@ export default function Comunicare() {
     })
     return m
   }, [clienti])
+  const clientIdDupaAdresa = useMemo(() => {
+    const m = new Map()
+    clienti.forEach(c => [c.email, ...(c.emailuri || []).map(e => e.adresa)].filter(Boolean).forEach(a => m.set(String(a).trim().toLowerCase(), c.id)))
+    return m
+  }, [clienti])
   const sugestii = useMemo(() => [...clientDupaAdresa.entries()].map(([a, n]) => ({ a, n })), [clientDupaAdresa])
 
+  const coment = useMemo(() => { const m = new Map(); comentarii.forEach(c => (m.get(c.convId) || m.set(c.convId, []).get(c.convId)).push(c)); return m }, [comentarii])
+  // o conversație „Rezolvată” redevine „Nouă” dacă primește un mesaj după rezolvare
+  const stareEf = (c) => {
+    const st = c.meta?.stare || 'nou'
+    return st === 'rezolvat' && c.ultim.directie === 'in' && ms(c.ultim) > (c.meta?.rezolvatLa || 0) ? 'nou' : st
+  }
   const conversatii = useMemo(() => {
     const g = new Map()
     mesaje.filter(m => cos ? m.sters : !m.sters).forEach(m => { const k = m.conversatieId || m.id; (g.get(k) || g.set(k, []).get(k)).push(m) })
@@ -110,10 +156,21 @@ export default function Comunicare() {
       const ultim = msgs[msgs.length - 1]
       const necitite = msgs.filter(x => x.directie === 'in' && !x.citit).length
       const alt = ultim.directie === 'in' ? ultim.de : ultim.catre?.[0]
-      return { id, msgs, ultim, necitite, subiect: msgs[0].subiect || '(fără subiect)', alt, areAtas: msgs.some(x => (x.atasamente || []).length) }
-    }).filter(c => (!doarNecitite || c.necitite > 0) && (!q || [c.subiect, c.alt?.adresa, c.alt?.nume, ...c.msgs.map(x => x.text)].join(' ').toLowerCase().includes(q)))
-      .sort((a, b) => ms(b.ultim) - ms(a.ultim))
-  }, [mesaje, cauta, doarNecitite, cos])
+      const mt = meta.get(id) || null
+      const c = { id, msgs, ultim, necitite, subiect: msgs[0].subiect || '(fără subiect)', alt, areAtas: msgs.some(x => (x.atasamente || []).length), meta: mt, comentarii: coment.get(id) || [] }
+      c.stare = stareEf(c)
+      return c
+    }).filter(c => {
+      if (doarNecitite && !c.necitite) return false
+      if (!cos) {
+        if (fStare === 'active' ? c.stare === 'rezolvat' : (fStare !== 'toate' && c.stare !== fStare)) return false
+        if (fAtrib === 'mine' && c.meta?.atribuit?.uid !== user?.uid) return false
+        if (fAtrib === 'nea' && c.meta?.atribuit) return false
+        if (fEticheta && !(c.meta?.etichete || []).includes(fEticheta)) return false
+      }
+      return !q || [c.subiect, c.alt?.adresa, c.alt?.nume, c.meta?.legat?.nume, c.meta?.atribuit?.nume, ...(c.meta?.etichete || []), ...c.comentarii.map(x => x.text), ...c.msgs.map(x => x.text)].join(' ').toLowerCase().includes(q)
+    }).sort((a, b) => ms(b.ultim) - ms(a.ultim))
+  }, [mesaje, cauta, doarNecitite, cos, meta, coment, fStare, fAtrib, fEticheta])
   const conv = sel ? conversatii.find(c => c.id === sel) || null : null
 
   const deschide = async (c) => {
@@ -169,6 +226,7 @@ export default function Comunicare() {
   return (
     <>
       <Topbar title="E-mail" subtitle={casuta ? casuta.adresa : 'Mesaje primite și trimise'}>
+        {isAdmin && <button className="btn btn-ghost" onClick={() => setModalEtichete(true)} title="Etichete"><i className="ti ti-tags" /></button>}
         {isAdmin && <button className={`btn ${cos ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setCos(c => !c)} title="Coș"><i className="ti ti-trash" /> Coș{nrCos > 0 && ` (${nrCos})`}</button>}
         <button className="btn btn-ghost" onClick={() => incarca()} title="Reîncarcă"><i className="ti ti-refresh" /></button>
         <button className="btn btn-primary" onClick={() => setCompune({ catre: '', cc: '', subiect: '', text: '', fisiere: [] })} disabled={!casuta}><i className="ti ti-pencil-plus" /> Mesaj nou</button>
@@ -186,9 +244,20 @@ export default function Comunicare() {
                     {nrCos > 0 && <button className="btn btn-danger btn-sm" onClick={golesteCos}>Golește</button>}
                   </div>
                 ) : (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--slate)', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={doarNecitite} onChange={e => setDoarNecitite(e.target.checked)} /> Doar necitite
-                  </label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12 }}>
+                    <select value={fStare} onChange={e => setFStare(e.target.value)}>
+                      <option value="active">Active</option><option value="nou">Noi</option><option value="lucru">În lucru</option><option value="rezolvat">Rezolvate</option><option value="toate">Toate</option>
+                    </select>
+                    <select value={fAtrib} onChange={e => setFAtrib(e.target.value)}>
+                      <option value="toate">Toți</option><option value="mine">Ale mele</option><option value="nea">Neatribuite</option>
+                    </select>
+                    <select value={fEticheta} onChange={e => setFEticheta(e.target.value)}>
+                      <option value="">Orice etichetă</option>{etichetePos.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--slate)', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={doarNecitite} onChange={e => setDoarNecitite(e.target.checked)} /> Necitite
+                    </label>
+                  </div>
                 )}
               </div>
               <div style={{ maxHeight: mobil ? 'none' : '70vh', overflowY: 'auto' }}>
@@ -207,12 +276,18 @@ export default function Comunicare() {
                           </span>
                           <span style={{ fontSize: 11, color: 'var(--slate)' }}>{dataScurta(c.ultim)}</span>
                         </div>
-                        <div style={{ fontSize: 13, fontWeight: c.necitite ? 700 : 500, color: 'var(--ink, #222)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.subiect}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ flex: 1, fontSize: 13, fontWeight: c.necitite ? 700 : 500, color: 'var(--ink, #222)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.subiect}</span>
+                          {c.stare !== 'nou' && <span className={`badge ${CULOARE_STARE[c.stare]}`} style={{ fontSize: 10 }}>{STARI[c.stare]}</span>}
+                          {c.meta?.atribuit && <span title={`Atribuit: ${c.meta.atribuit.nume}`} style={{ width: 20, height: 20, borderRadius: 10, background: 'var(--blue)', color: '#fff', fontSize: 11, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{initiala(c.meta.atribuit.nume)}</span>}
+                        </div>
+                        {(c.meta?.etichete || []).length > 0 && <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{c.meta.etichete.map(t => <span key={t} className="badge badge-gray" style={{ fontSize: 10 }}>{t}</span>)}</div>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--slate)' }}>
                           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(c.ultim.text || '').replace(/\s+/g, ' ').slice(0, 90)}</span>
                           {c.areAtas && <i className="ti ti-paperclip" />}
                           {c.msgs.length > 1 && <span>{c.msgs.length}</span>}
-                          {client && <span className="badge badge-blue" style={{ fontSize: 10 }}>{client}</span>}
+                          {c.comentarii.length > 0 && <span title="Comentarii interne"><i className="ti ti-message-2" /> {c.comentarii.length}</span>}
+                          {(c.meta?.legat?.nume || client) && <span className="badge badge-blue" style={{ fontSize: 10 }}>{c.meta?.legat?.nume || client}</span>}
                           {c.msgs.some(x => x.facturaPreluata) && <span className="badge badge-green" style={{ fontSize: 10 }}>Factură</span>}
                         </div>
                       </button>
@@ -223,18 +298,22 @@ export default function Comunicare() {
           )}
           {arataFir && (
             conv ? <Fir conv={conv} mobil={mobil} onInapoi={() => setSel(null)} casuta={casuta} client={conv.alt?.adresa ? clientDupaAdresa.get(conv.alt.adresa) : null} toast={toast} onTrimis={dupaTrimis}
+              org={{ meta: conv.meta, comentarii: conv.comentarii, stare: conv.stare, director, myUid: user?.uid, myName: numeMeu, etichete: etichetePos, clienti, furnizori, clientSugerat: conv.alt?.adresa ? { id: clientIdDupaAdresa.get(conv.alt.adresa), nume: clientDupaAdresa.get(conv.alt.adresa) } : null, onMeta: (p) => salveazaMeta(conv.id, p), onComentariu: (t) => adaugaComentariu(conv.id, t) }}
               cos={cos} isAdmin={isAdmin} onMutaCos={mutaCos} onRestaureaza={restaureaza} onStergeDef={stergeDef} />
               : <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--slate)' }}><i className="ti ti-mail-opened" style={{ fontSize: 36, color: 'var(--gold)' }} /><p style={{ marginTop: 8 }}>Alege o conversație din listă sau scrie un mesaj nou.</p></div>
           )}
         </div>
       </div>
+      {modalEtichete && <ModalEtichete lista={etichetePos} onClose={() => setModalEtichete(false)} onSalveaza={async (l) => {
+        try { await saveEtichetePosibile(l); setEtichetePos(l.length ? l : ETICHETE_IMPLICITE); setModalEtichete(false) } catch (e) { toast(mesajEroare(e, 'Etichetele nu au fost salvate'), 'error') }
+      }} />}
       {compune && <Compune st={compune} setSt={setCompune} casuta={casuta} sugestii={sugestii} toast={toast} onTrimis={(id) => { setCompune(null); dupaTrimis(id) }} />}
     </>
   )
 }
 
 // ── conversația deschisă + răspuns rapid ───────────────────────────────
-function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAdmin, onMutaCos, onRestaureaza, onStergeDef }) {
+function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, org, cos, isAdmin, onMutaCos, onRestaureaza, onStergeDef }) {
   const [text, setText] = useState('')
   const [fisiere, setFisiere] = useState([])
   const [trimite, setTrimite] = useState(false)
@@ -282,10 +361,12 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
           </>
         ) : <button className="btn btn-ghost btn-sm" onClick={() => onMutaCos(conv.msgs.map(m => m.id))} title="Șterge conversația (merge în Coș)"><i className="ti ti-trash" /> Șterge</button>)}
       </div>
+      {!cos && <Organizare conv={conv} org={org} />}
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: mobil ? 'none' : '55vh', overflowY: 'auto' }}>
         {conv.msgs.map(m => <Mesaj key={m.id} m={m} toast={toast} onSterge={isAdmin && conv.msgs.length > 1 ? () => (cos ? onStergeDef([m.id]) : onMutaCos([m.id])) : null} />)}
         <div ref={sfarsit} />
       </div>
+      {!cos && <Comentarii org={org} />}
       {!cos && <div style={{ padding: 14, borderTop: '1px solid var(--border)' }}>
         <div style={{ fontSize: 12, color: 'var(--slate)', marginBottom: 6 }}>Răspunzi către <strong>{tinta || '—'}</strong>, de pe <strong>{casuta.adresa}</strong></div>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Scrie răspunsul…" style={{ width: '100%', resize: 'vertical' }} />
@@ -295,6 +376,84 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, cos, isAd
           <button className="btn btn-primary" onClick={raspunde} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
         </div>
       </div>}
+    </div>
+  )
+}
+
+// ── stare, atribuire, etichete, legătură ───────────────────────────────
+function Organizare({ conv, org }) {
+  const { meta, stare, director, myUid, myName, etichete, clienti, furnizori, clientSugerat, onMeta } = org
+  const colegi = director.some(d => d.id === myUid) ? director : [...director, { id: myUid, nume: myName }]
+  const et = meta?.etichete || []
+  const optiuni = useMemo(() => [...clienti.map(c => ({ eticheta: `Client: ${c.nume}`, tip: 'client', id: c.id, nume: c.nume })), ...furnizori.map(f => ({ eticheta: `Furnizor: ${f.nume}`, tip: 'furnizor', id: f.id, nume: f.nume }))], [clienti, furnizori])
+  const [cautaLeg, setCautaLeg] = useState('')
+  useEffect(() => setCautaLeg(''), [conv.id])
+  const alegeLeg = (v) => { setCautaLeg(v); const o = optiuni.find(x => x.eticheta === v); if (o) { onMeta({ legat: { tip: o.tip, id: o.id, nume: o.nume } }); setCautaLeg('') } }
+  const schimbaStare = (v) => onMeta({ stare: v, rezolvatLa: v === 'rezolvat' ? Date.now() : null })
+  const atribuie = (uid) => { const d = colegi.find(x => x.id === uid); onMeta({ atribuit: d ? { uid: d.id, nume: d.nume } : null, ...(d && stare === 'nou' ? { stare: 'lucru' } : {}) }) }
+  return (
+    <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#FAFBFD', fontSize: 12 }}>
+      <label>Stare <select value={stare} onChange={e => schimbaStare(e.target.value)}>{Object.entries(STARI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label>Atribuit <select value={meta?.atribuit?.uid || ''} onChange={e => atribuie(e.target.value)}>
+        <option value="">— nimeni —</option>{colegi.map(d => <option key={d.id} value={d.id}>{d.nume}{d.id === myUid ? ' (eu)' : ''}</option>)}</select></label>
+      {meta?.atribuit?.uid !== myUid && <button className="btn btn-ghost btn-sm" onClick={() => atribuie(myUid)}>Preiau eu</button>}
+      <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+        {etichete.map(t => (
+          <button key={t} onClick={() => onMeta({ etichete: et.includes(t) ? et.filter(x => x !== t) : [...et, t] })}
+            className={`badge ${et.includes(t) ? 'badge-blue' : 'badge-gray'}`} style={{ cursor: 'pointer', border: 'none', opacity: et.includes(t) ? 1 : .6 }}>{t}</button>
+        ))}
+      </span>
+      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+        {meta?.legat ? (
+          <span className="badge badge-blue">{meta.legat.tip === 'furnizor' ? 'Furnizor' : 'Client'}: {meta.legat.nume} <button onClick={() => onMeta({ legat: null })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }} aria-label="Elimină legătura"><i className="ti ti-x" /></button></span>
+        ) : (
+          <>
+            {clientSugerat?.id && <button className="btn btn-ghost btn-sm" onClick={() => onMeta({ legat: { tip: 'client', id: clientSugerat.id, nume: clientSugerat.nume } })}><i className="ti ti-link" /> Leagă de {clientSugerat.nume}</button>}
+            <input list="legaturi-email" value={cautaLeg} onChange={e => alegeLeg(e.target.value)} placeholder="Leagă de client / furnizor…" style={{ width: 190 }} />
+            <datalist id="legaturi-email">{optiuni.map(o => <option key={o.eticheta} value={o.eticheta} />)}</datalist>
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+// ── comentarii interne (vizibile doar echipei) ─────────────────────────
+function Comentarii({ org }) {
+  const [t, setT] = useState('')
+  const [trimite, setTrimite] = useState(false)
+  const lista = org.comentarii
+  const adauga = async () => { if (!t.trim()) return; setTrimite(true); await org.onComentariu(t.trim()); setT(''); setTrimite(false) }
+  return (
+    <div style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', background: '#FFFBEF' }}>
+      <div style={{ fontSize: 12, color: 'var(--amber, #8a6d00)', fontWeight: 600, marginBottom: 6 }}><i className="ti ti-lock" /> Comentarii interne — nu se trimit pe e-mail</div>
+      {lista.map(c => (
+        <div key={c.id} style={{ fontSize: 13, marginBottom: 6 }}>
+          <strong>{c.autorNume}</strong> <span style={{ color: 'var(--slate)', fontSize: 11 }}>{new Date(sec(c.creatLa) * 1000 || Date.now()).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+          <div style={{ whiteSpace: 'pre-wrap' }}>{c.text}</div>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <textarea value={t} onChange={e => setT(e.target.value)} rows={2} placeholder="Scrie un comentariu pentru colegi…" style={{ flex: 1, resize: 'vertical' }} />
+        <button className="btn btn-ghost" style={{ alignSelf: 'flex-end' }} onClick={adauga} disabled={trimite}><i className="ti ti-send" /></button>
+      </div>
+    </div>
+  )
+}
+
+function ModalEtichete({ lista, onSalveaza, onClose }) {
+  const [t, setT] = useState(lista.join('\n'))
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal-box">
+        <div className="modal-head"><h3>Etichete e-mail</h3><button className="modal-close" onClick={onClose}><i className="ti ti-x" /></button></div>
+        <div className="modal-body"><label style={{ fontSize: 13 }}>O etichetă pe rând</label>
+          <textarea value={t} onChange={e => setT(e.target.value)} rows={10} style={{ width: '100%' }} /></div>
+        <div className="modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: 12 }}>
+          <button className="btn btn-ghost" onClick={onClose}>Renunță</button>
+          <button className="btn btn-primary" onClick={() => onSalveaza([...new Set(t.split('\n').map(x => x.trim()).filter(Boolean))])}>Salvează</button>
+        </div>
+      </div>
     </div>
   )
 }
