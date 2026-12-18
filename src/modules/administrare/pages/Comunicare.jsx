@@ -204,6 +204,22 @@ export default function Comunicare() {
     } catch (e) { toast(mesajEroare(e, 'Modificare mesaj'), 'error') }
   }
   const mutaCos = (ids) => actiuneCos(ids, mutaInCos, 'cos')
+  // Ștergere prin glisare (doar administrator, ecran tactil): mută în Coș și oferă „Anulează” câteva secunde
+  const [anulare, setAnulare] = useState(null)
+  const anulareT = useRef(null)
+  const mutaCosGlisare = async (c) => {
+    const ids = c.msgs.map(m => m.id)
+    try {
+      await mutaInCos(ids)
+      setMesaje(l => l.map(m => ids.includes(m.id) ? { ...m, sters: true, stersLa: { seconds: Date.now() / 1000 }, citit: true } : m))
+      if (sel === c.id) setSel(null)
+      clearTimeout(anulareT.current); setAnulare({ ids }); anulareT.current = setTimeout(() => setAnulare(null), 7000)
+    } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
+  }
+  const anuleazaStergere = async () => {
+    const ids = anulare?.ids || []; clearTimeout(anulareT.current); setAnulare(null)
+    try { await restaureazaDinCos(ids); setMesaje(l => l.map(m => ids.includes(m.id) ? { ...m, sters: false } : m)) } catch (e) { toast(mesajEroare(e, 'Restaurare'), 'error') }
+  }
   const restaureaza = (ids) => actiuneCos(ids, restaureazaDinCos, 'rest')
   const stergeDef = async (ids) => {
     if (!confirm(ids.length > 1 ? `Ștergi definitiv cele ${ids.length} mesaje? Nu se mai pot recupera.` : 'Ștergi definitiv mesajul? Nu se mai poate recupera.')) return
@@ -289,7 +305,8 @@ export default function Comunicare() {
                     const client = c.alt?.adresa ? clientDupaAdresa.get(c.alt.adresa) : null
                     const activ = sel === c.id
                     return (
-                      <button key={c.id} onClick={() => deschide(c)}
+                      <RandGlisabil key={c.id} activ={isAdmin && !cos} onSterge={() => mutaCosGlisare(c)}>
+                      <button onClick={() => deschide(c)}
                         style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 14px', border: 'none', borderBottom: '1px solid var(--border)', background: activ ? 'var(--blue-light, #E4E8F2)' : '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           {c.necitite > 0 && <span style={{ width: 8, height: 8, borderRadius: 4, background: '#2B6CB0', flexShrink: 0 }} />}
@@ -313,6 +330,7 @@ export default function Comunicare() {
                           {c.msgs.some(x => x.facturaPreluata) && <span className="badge badge-green" style={{ fontSize: 10 }}>Factură</span>}
                         </div>
                       </button>
+                      </RandGlisabil>
                     )
                   })}
               </div>
@@ -329,6 +347,12 @@ export default function Comunicare() {
       {modalEtichete && <ModalEtichete lista={etichetePos} onClose={() => setModalEtichete(false)} onSalveaza={async (l) => {
         try { await saveEtichetePosibile(l); setEtichetePos(l.length ? l : ETICHETE_IMPLICITE); setModalEtichete(false) } catch (e) { toast(mesajEroare(e, 'Etichetele nu au fost salvate'), 'error') }
       }} />}
+      {anulare && (
+        <div role="status" style={{ position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 1000, background: '#14213D', color: '#fff', padding: '10px 14px', borderRadius: 10, display: 'flex', gap: 14, alignItems: 'center', boxShadow: '0 4px 16px rgba(0,0,0,.25)', fontSize: 14 }}>
+          <span>Mutată în Coș</span>
+          <button onClick={anuleazaStergere} style={{ background: 'none', border: 'none', color: '#E7C873', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>Anulează</button>
+        </div>
+      )}
       {sarcinaNoua && <FormSarcina init={sarcinaNoua} ctx={{ director: director.some(d => d.id === user?.uid) ? director : [...director, { id: user?.uid, nume: numeMeu }], clienti, furnizori, imobile, myUid: user?.uid, myName: numeMeu }}
         onClose={() => setSarcinaNoua(null)} onSalvat={() => { setSarcinaNoua(null); toast('Sarcina a fost creată (vezi Comunicare → Sarcini).') }} />}
       {compune && <Compune st={compune} setSt={setCompune} casuta={casuta} sugestii={sugestii} toast={toast} onTrimis={(id) => { setCompune(null); dupaTrimis(id) }} />}
@@ -400,6 +424,43 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, org, cos,
           <button className="btn btn-primary" onClick={raspunde} disabled={trimite}><i className="ti ti-send" /> {trimite ? 'Se trimite…' : 'Trimite'}</button>
         </div>
       </div>}
+    </div>
+  )
+}
+
+// ── rând de listă cu glisare spre stânga → buton „Șterge” (doar ecrane tactile; activ doar pentru administrator) ──
+function RandGlisabil({ activ, onSterge, children }) {
+  const [dx, setDx] = useState(0)
+  const [deschis, setDeschis] = useState(false)
+  const start = useRef(null)
+  const glisat = useRef(false)
+  if (!activ) return children
+  const LATIME = 96
+  const poz = deschis ? -LATIME : 0
+  const onStart = (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY, orizontal: null }; glisat.current = false }
+  const onMove = (e) => {
+    const st = start.current; if (!st) return
+    const t = e.touches[0], ddx = t.clientX - st.x, ddy = t.clientY - st.y
+    if (st.orizontal === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) st.orizontal = Math.abs(ddx) > Math.abs(ddy)
+    if (!st.orizontal) return
+    glisat.current = true
+    setDx(Math.max(-LATIME, Math.min(0, poz + ddx)))
+  }
+  const onEnd = () => {
+    const st = start.current; start.current = null
+    if (!st?.orizontal) return
+    setDeschis(dx < -LATIME / 2); setDx(0)
+  }
+  const pozitie = start.current?.orizontal ? dx : poz
+  return (
+    <div style={{ position: 'relative', overflow: 'hidden', touchAction: 'pan-y' }}
+      onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}
+      onClickCapture={(e) => { if (e.target.closest?.('[data-sterge]')) return; if (glisat.current) { e.stopPropagation(); e.preventDefault(); glisat.current = false } else if (deschis) { e.stopPropagation(); e.preventDefault(); setDeschis(false) } }}>
+      <button data-sterge onClick={() => { setDeschis(false); onSterge() }} aria-label="Șterge conversația"
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: LATIME, background: '#C0392B', color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        <i className="ti ti-trash" /> Șterge
+      </button>
+      <div style={{ position: 'relative', transform: `translateX(${pozitie}px)`, transition: start.current?.orizontal ? 'none' : 'transform .18s ease', background: '#fff' }}>{children}</div>
     </div>
   )
 }
