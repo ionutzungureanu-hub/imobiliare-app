@@ -12,6 +12,7 @@ import { FormSarcina } from './Sarcini'
 import Conversatii from './Conversatii'
 import { useImobile } from '../../../shared/hooks/useImobile'
 import { confirma } from '../../../shared/components/Confirmare'
+import { SceletLista } from '../../../shared/components/Schelet'
 
 const MAX_ATAS = 3_000_000
 // Atașamentele pot fi fișiere locale ({nume, tip, base64}) sau documente din Arhivă ({docId, nume, marime})
