@@ -6,6 +6,7 @@ import { getEntitatiEmitente, updateFacturaUtilitati } from '../../../shared/fir
 import { uploadDocumentFirebase } from '../services/storageService'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { confirma } from '../../../shared/components/Confirmare'
+import FiltreRestrans from '../../../shared/components/FiltreRestrans'
 
 const lei = (v) => (Number(v) || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const zi = (iso) => (iso ? String(iso).split('T')[0].split('-').reverse().join('.') : '–')
@@ -88,9 +89,11 @@ export default function DePlatit({ facturi, locuri, imobile, contPlata, onSchimb
     <>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
         <Taburi activ={vedere} onSchimba={setVedere} style={{ marginBottom: 0 }} taburi={[{ key: 'neplatite', label: `De plătit (${neplatite.length})` }, { key: 'platite', label: `Plătite (${platite.length})` }]} />
+        <FiltreRestrans nr={[fFurn, fPlat, doarScad].filter(Boolean).length} onReset={() => { setFFurn(''); setFPlat(''); setDoarScad(false) }}>
         <select value={fFurn} onChange={e => setFFurn(e.target.value)}><option value="">Toți furnizorii</option>{furnizoriL.map(x => <option key={x}>{x}</option>)}</select>
         <select value={fPlat} onChange={e => setFPlat(e.target.value)}><option value="">Toți plătitorii</option>{platitoriL.map(x => <option key={x}>{x}</option>)}</select>
         {vedere === 'neplatite' && <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={doarScad} onChange={e => setDoarScad(e.target.checked)} /> Doar scadente (≤ 7 zile)</label>}
+        </FiltreRestrans>
         <span style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--blue)' }}>{filtrate.length} facturi · {lei(totalGeneral)} lei</span>
       </div>
 

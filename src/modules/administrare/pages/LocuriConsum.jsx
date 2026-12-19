@@ -7,6 +7,7 @@ import { getLocuriConsum, addLocConsum, updateLocConsum, deleteLocConsum, getEnt
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { FRECVENTE, etFrecventa, facturiLoc, frecventaLoc, sugereaza, seMatchFurnizor } from '../services/frecventaFacturi'
 import { confirma } from '../../../shared/components/Confirmare'
+import FiltreRestrans from '../../../shared/components/FiltreRestrans'
 
 export const CATEGORII = [
   { k: 'energie',   et: 'Energie electrică', ic: 'ti-bolt' },
@@ -52,10 +53,10 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
   const numeImobil = (id) => imobile.find(i => i.id === id)?.nume || '–'
   const info = (l) => { const fl = facturiLoc(l, facturi); return { frec: frecventaLoc(l, fl), sug: !l.frecventa && !!sugereaza(fl), ultima: fl[fl.length - 1] } }
   const zi = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('.')
-  const celFrec = (l) => { const i = info(l); return <td>{etFrecventa(i.frec)}{i.sug && <small style={{ color: '#888' }}> · din istoric</small>}</td> }
-  const celUltima = (l) => { const i = info(l); return <td style={{ fontSize: 12 }}>{i.ultima ? zi(i.ultima.dataEmitere) : '–'}</td> }
+  const celFrec = (l) => { const i = info(l); return <td data-label="Frecvență" data-mobil="ascuns">{etFrecventa(i.frec)}{i.sug && <small style={{ color: '#888' }}> · din istoric</small>}</td> }
+  const celUltima = (l) => { const i = info(l); return <td data-label="Ultima factură" data-mobil="ascuns" style={{ fontSize: 12 }}>{i.ultima ? zi(i.ultima.dataEmitere) : '–'}</td> }
   const actiuni = (l) => (
-    <td style={{ whiteSpace: 'nowrap' }}>
+    <td data-label="" style={{ whiteSpace: 'nowrap' }}>
       <button className="btn btn-ghost btn-sm" onClick={() => deschide(l)}><i className="ti ti-pencil" /></button>
       <button className="btn btn-danger btn-sm" onClick={() => sterge(l)}><i className="ti ti-trash" /></button>
     </td>
@@ -97,6 +98,7 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
               ))}
             </div>
           )}
+          <FiltreRestrans nr={[filtruImobil, furnizorFix ? '' : filtruFurn].filter(Boolean).length} onReset={() => { setFiltruImobil(''); setFiltruFurn('') }}>
           <select value={filtruImobil} onChange={e => setFiltruImobil(e.target.value)}>
             <option value="">Toate imobilele</option>
             {imobile.map(i => <option key={i.id} value={i.id}>{i.nume}</option>)}
@@ -105,6 +107,7 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
             <option value="">Toți furnizorii</option>
             {furnizoriL.map(f => <option key={f} value={f}>{f}</option>)}
           </select>}
+          </FiltreRestrans>
           {incorporat && <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>{butoane}</span>}
         </div>
         {grupare === 'furnizor' && !furnizorFix ? (
@@ -116,14 +119,14 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
                 <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <b>{fz}</b><span style={{ color: '#666', fontSize: 13 }}>{rows.length} {rows.length === 1 ? 'loc' : 'locuri'} · {new Set(rows.map(r => r.imobilId)).size} imobile</span>
                 </div>
-                <div style={{ overflowX: 'auto' }}><table>
+                <div style={{ overflowX: 'auto' }}><table className="tabel-carduri">
                   <thead><tr><th>Imobil</th><th>Serviciu</th><th>Cod loc consum / POD</th><th>Cod client</th><th>Frecvență</th><th>Ultima factură</th><th>Stare</th><th /></tr></thead>
                   <tbody>{rows.sort((a, b) => numeImobil(a.imobilId).localeCompare(numeImobil(b.imobilId))).map(l => (
                     <tr key={l.id} style={{ opacity: l.activ === false ? 0.55 : 1 }}>
-                      <td>{numeImobil(l.imobilId)}<div style={{ fontSize: 12, color: '#777' }}>{nume(l.spatiuId) || 'Întreg imobilul'}</div></td>
-                      <td>{CATEGORII.find(c => c.k === l.categorie)?.et || '–'}</td>
-                      <td style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || '–'}</td><td>{l.codClient || '–'}</td>
-                      {celFrec(l)}{celUltima(l)}<td>{l.activ === false ? 'Inactiv' : 'Activ'}</td>{actiuni(l)}
+                      <td data-label="Imobil">{numeImobil(l.imobilId)}<div style={{ fontSize: 12, color: '#777' }}>{nume(l.spatiuId) || 'Întreg imobilul'}</div></td>
+                      <td data-label="Serviciu">{CATEGORII.find(c => c.k === l.categorie)?.et || '–'}</td>
+                      <td data-label="Cod loc consum / POD" style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || '–'}</td><td data-label="Cod client">{l.codClient || '–'}</td>
+                      {celFrec(l)}{celUltima(l)}<td data-label="Stare">{l.activ === false ? 'Inactiv' : 'Activ'}</td>{actiuni(l)}
                     </tr>
                   ))}</tbody>
                 </table></div>
@@ -144,13 +147,13 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
                 <div key={cat.k} style={{ padding: '8px 16px' }}>
                   <div style={{ fontWeight: 600, margin: '6px 0' }}><i className={`ti ${cat.ic}`} /> {cat.et}</div>
                   {rows.length === 0 ? <div style={{ color: '#888', fontSize: 13, marginBottom: 6 }}>Nimic înregistrat.</div> : (
-                    <table>
+                    <table className="tabel-carduri">
                       <thead><tr><th>Furnizor</th><th>Cod loc consum</th><th>POD</th><th>Cod client</th><th>Spațiu</th><th>Frecvență</th><th>Ultima factură</th><th>Stare</th><th /></tr></thead>
                       <tbody>
                         {rows.map(l => (
                           <tr key={l.id} style={{ opacity: l.activ === false ? 0.55 : 1 }}>
-                            <td>{l.furnizor || '–'}</td><td>{l.codLocConsum || '–'}</td><td style={{ fontSize: 12 }}>{l.pod || '–'}</td><td>{l.codClient || '–'}</td>
-                            <td>{nume(l.spatiuId) || 'Întreg imobilul'}</td>{celFrec(l)}{celUltima(l)}<td>{l.activ === false ? 'Inactiv' : 'Activ'}</td>
+                            <td data-label="Furnizor">{l.furnizor || '–'}</td><td data-label="Cod loc consum">{l.codLocConsum || '–'}</td><td data-label="POD" data-mobil="ascuns" style={{ fontSize: 12 }}>{l.pod || '–'}</td><td data-label="Cod client">{l.codClient || '–'}</td>
+                            <td data-label="Spațiu">{nume(l.spatiuId) || 'Întreg imobilul'}</td>{celFrec(l)}{celUltima(l)}<td data-label="Stare">{l.activ === false ? 'Inactiv' : 'Activ'}</td>
                             {actiuni(l)}
                           </tr>
                         ))}

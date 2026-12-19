@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CATEGORII } from './LocuriConsum'
 import { facturiLoc, stareLuna, frecventaLoc, etFrecventa, sugereaza, lunaCurenta, lunaMutata, numeLuna } from '../services/frecventaFacturi'
+import FiltreRestrans from '../../../shared/components/FiltreRestrans'
 
 const lei = (v) => (Number(v) || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const zi = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('.')
@@ -35,9 +36,11 @@ export default function DePrimit({ locuri, facturi, imobile }) {
           <button className="btn btn-ghost btn-sm" onClick={() => setLuna(lunaMutata(luna, 1))}><i className="ti ti-chevron-right" /></button>
           {luna !== lunaCurenta() && <button className="btn btn-ghost btn-sm" onClick={() => setLuna(lunaCurenta())}>Luna curentă</button>}
         </div>
+        <FiltreRestrans nr={[fFurn, fImob, fStare].filter(Boolean).length} onReset={() => { setFFurn(''); setFImob(''); setFStare('') }}>
         <select value={fFurn} onChange={e => setFFurn(e.target.value)}><option value="">Toți furnizorii</option>{furnizoriL.map(x => <option key={x}>{x}</option>)}</select>
         <select value={fImob} onChange={e => setFImob(e.target.value)}><option value="">Toate imobilele</option>{imobile.map(i => <option key={i.id} value={i.id}>{i.nume}</option>)}</select>
         <select value={fStare} onChange={e => setFStare(e.target.value)}><option value="">Toate stările</option>{Object.entries(STARI).map(([k, v]) => <option key={k} value={k}>{v.et}</option>)}</select>
+        </FiltreRestrans>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
           <span className="badge badge-green">{nr('primita')} primite</span>
           <span className="badge badge-amber">{nr('asteptata')} așteptate</span>
