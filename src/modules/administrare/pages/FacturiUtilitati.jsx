@@ -9,6 +9,8 @@ import {
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
+import { confirma } from '../../../shared/components/Confirmare'
+import { SceletTabel } from '../../../shared/components/Schelet'
 
 const nf = (v, z = 2) => (v === null || v === undefined || v === '' || isNaN(v) ? '–' : Number(v).toLocaleString('ro-RO', { minimumFractionDigits: 0, maximumFractionDigits: z }))
 const zi = (iso) => (iso ? iso.split('-').reverse().join('.') : '–')
@@ -126,7 +128,7 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
   const confirmaOk = async () => {
     const de = lista.filter((f) => !deVerificat(f) && f.stareConfirmare !== 'confirmata' && f.imobilId)
     if (!de.length) return toast('Nu sunt facturi OK neconfirmate în lista curentă.', 'error')
-    if (!window.confirm(`Confirmi ${de.length} facturi cu validare OK?`)) return
+    if (!(await confirma(`Confirmi ${de.length} facturi cu validare OK?`))) return
     try { for (const f of de) await confirmaFactura(f.id); toast(`${de.length} facturi confirmate.`); await incarca() }
     catch (e) { toast(mesajEroare(e, 'Confirmare'), 'error') }
   }
@@ -274,7 +276,7 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
         </div>
 
         <div className="card" style={{ overflowX: 'auto' }}>
-          {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
+          {incarc ? <SceletTabel randuri={5} coloane={5} /> : lista.length === 0 ? (
             <div className="empty"><i className="ti ti-mail-opened" /><p>Nicio factură pentru filtrele alese.</p></div>
           ) : (
             <table>

@@ -11,6 +11,7 @@ import { mentiuniDin } from '../../../shared/utils/mentiuni'
 import { FormSarcina } from './Sarcini'
 import Conversatii from './Conversatii'
 import { useImobile } from '../../../shared/hooks/useImobile'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const MAX_ATAS = 3_000_000
 // Atașamentele pot fi fișiere locale ({nume, tip, base64}) sau documente din Arhivă ({docId, nume, marime})
@@ -188,6 +189,24 @@ export default function Comunicare() {
   }, [mesaje, cauta, doarNecitite, cos, meta, coment, fStare, fAtrib, fEticheta])
   const conv = sel ? conversatii.find(c => c.id === sel) || null : null
 
+  // Taste pe calculator: j/k = următoarea/precedenta, e = rezolvat, # sau Delete = Coș (administrator), Esc = ieși din selecție
+  useEffect(() => {
+    if (vedere !== 'casuta' || cos) return
+    const h = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || compune || modalEtichete || sarcinaNoua) return
+      if (e.target?.closest?.('input, textarea, select, button, [contenteditable="true"]')) return
+      const i = conversatii.findIndex(c => c.id === sel)
+      if (e.key === 'j' || e.key === 'k') {
+        const urm = e.key === 'j' ? (i < 0 ? conversatii[0] : conversatii[i + 1]) : (i < 0 ? null : conversatii[i - 1])
+        if (urm) { e.preventDefault(); deschide(urm); setTimeout(() => document.querySelector(`[data-cid="${urm.id}"]`)?.scrollIntoView({ block: 'nearest' }), 0) }
+      } else if (e.key === 'e' && conv && conv.stare !== 'rezolvat') { e.preventDefault(); rezolva(conv) }
+      else if ((e.key === '#' || e.key === 'Delete') && isAdmin && conv) { e.preventDefault(); mutaCosConv([conv]) }
+      else if (e.key === 'Escape' && modSel) iesiSel()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  })
+
   const deschide = async (c) => {
     setSel(c.id)
     const noi = c.msgs.filter(m => m.directie === 'in' && !m.citit)
@@ -207,12 +226,14 @@ export default function Comunicare() {
   // Ștergere prin glisare (doar administrator, ecran tactil): mută în Coș și oferă „Anulează” câteva secunde
   const [anulare, setAnulare] = useState(null)
   const anulareT = useRef(null)
-  const mutaCosGlisare = async (c) => {
-    const ids = c.msgs.map(m => m.id)
+  const mutaCosGlisare = (c) => mutaCosConv([c])
+  const mutaCosConv = async (lista) => {
+    const ids = lista.flatMap(c => c.msgs.map(m => m.id))
+    if (!ids.length) return
     try {
       await mutaInCos(ids)
       setMesaje(l => l.map(m => ids.includes(m.id) ? { ...m, sters: true, stersLa: { seconds: Date.now() / 1000 }, citit: true } : m))
-      if (sel === c.id) setSel(null)
+      if (lista.some(c => c.id === sel)) setSel(null)
       clearTimeout(anulareT.current); setAnulare({ ids }); anulareT.current = setTimeout(() => setAnulare(null), 7000)
     } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
@@ -221,15 +242,35 @@ export default function Comunicare() {
     try { await restaureazaDinCos(ids); setMesaje(l => l.map(m => ids.includes(m.id) ? { ...m, sters: false } : m)) } catch (e) { toast(mesajEroare(e, 'Restaurare'), 'error') }
   }
   const restaureaza = (ids) => actiuneCos(ids, restaureazaDinCos, 'rest')
+
+  // Rezolvat dintr-o mișcare (glisare spre dreapta, tasta e, selecție multiplă)
+  const rezolva = (c) => { salveazaMeta(c.id, { stare: 'rezolvat', rezolvatLa: Date.now() }); toast('Marcat ca rezolvat') }
+
+  // Selecție multiplă: citit / rezolvat / ștergere (ștergerea doar administrator)
+  const [modSel, setModSel] = useState(false)
+  const [bifate, setBifate] = useState(() => new Set())
+  const iesiSel = () => { setModSel(false); setBifate(new Set()) }
+  const comutaBifa = (id) => setBifate(b => { const n = new Set(b); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const bifateConv = () => conversatii.filter(c => bifate.has(c.id))
+  const bulkCitit = async () => {
+    const noi = bifateConv().flatMap(c => c.msgs.filter(m => m.directie === 'in' && !m.citit))
+    if (noi.length) {
+      setMesaje(l => l.map(m => noi.some(x => x.id === m.id) ? { ...m, citit: true } : m))
+      try { await Promise.all(noi.map(m => marcheazaMesajCitit(m.id))) } catch (e) { toast(mesajEroare(e, 'Marcare citit'), 'error') }
+    }
+    toast('Marcate ca citite'); iesiSel()
+  }
+  const bulkRezolvat = () => { const l = bifateConv(); l.forEach(c => salveazaMeta(c.id, { stare: 'rezolvat', rezolvatLa: Date.now() })); toast(`${l.length} marcate ca rezolvate`); iesiSel() }
+  const bulkSterge = async () => { const l = bifateConv(); iesiSel(); await mutaCosConv(l) }
   const stergeDef = async (ids) => {
-    if (!confirm(ids.length > 1 ? `Ștergi definitiv cele ${ids.length} mesaje? Nu se mai pot recupera.` : 'Ștergi definitiv mesajul? Nu se mai poate recupera.')) return
+    if (!(await confirma(ids.length > 1 ? `Ștergi definitiv cele ${ids.length} mesaje? Nu se mai pot recupera.` : 'Ștergi definitiv mesajul? Nu se mai poate recupera.'))) return
     try {
       await stergeDefinitiv({ ids })
       setMesaje(l => l.filter(m => !ids.includes(m.id))); setSel(null); toast('Șters definitiv')
     } catch (e) { toast(e.message, 'error') }
   }
   const golesteCos = async () => {
-    if (!confirm(`Golești Coșul (${nrCos} mesaje)? Nu se mai pot recupera.`)) return
+    if (!(await confirma(`Golești Coșul (${nrCos} mesaje)? Nu se mai pot recupera.`))) return
     try { await stergeDefinitiv({ actiune: 'goleste', casutaId }); setMesaje(l => l.filter(m => !m.sters)); setSel(null); toast('Coșul a fost golit') }
     catch (e) { toast(e.message, 'error') }
   }
@@ -281,6 +322,15 @@ export default function Comunicare() {
                     <span style={{ flex: 1 }}>Coș · mesajele se șterg definitiv după 30 de zile</span>
                     {nrCos > 0 && <button className="btn btn-danger btn-sm" onClick={golesteCos}>Golește</button>}
                   </div>
+                ) : modSel ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12 }}>
+                    <span style={{ flex: 1, fontWeight: 600 }}>{bifate.size} selectate</span>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setBifate(bifate.size === conversatii.length ? new Set() : new Set(conversatii.map(c => c.id)))}>{bifate.size === conversatii.length ? 'Nimic' : 'Toate'}</button>
+                    <button className="btn btn-ghost btn-sm" disabled={!bifate.size} onClick={bulkCitit}><i className="ti ti-mail-opened" /> Citit</button>
+                    <button className="btn btn-ghost btn-sm" disabled={!bifate.size} onClick={bulkRezolvat}><i className="ti ti-check" /> Rezolvat</button>
+                    {isAdmin && <button className="btn btn-danger btn-sm" disabled={!bifate.size} onClick={bulkSterge}><i className="ti ti-trash" /> Șterge</button>}
+                    <button className="btn btn-ghost btn-sm" onClick={iesiSel} aria-label="Ieși din selecție"><i className="ti ti-x" /></button>
+                  </div>
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12 }}>
                     <select value={fStare} onChange={e => setFStare(e.target.value)}>
@@ -295,20 +345,22 @@ export default function Comunicare() {
                     <label style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--slate)', cursor: 'pointer' }}>
                       <input type="checkbox" checked={doarNecitite} onChange={e => setDoarNecitite(e.target.checked)} /> Necitite
                     </label>
+                    <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setModSel(true)} title="Selectează mai multe conversații"><i className="ti ti-checkbox" /> Selectează</button>
                   </div>
                 )}
               </div>
               <div style={{ maxHeight: mobil ? 'none' : '70vh', overflowY: 'auto' }}>
-                {incarc ? <p style={{ padding: 16, color: 'var(--slate)' }}>Se încarcă…</p>
+                {incarc ? <SceletLista />
                   : conversatii.length === 0 ? <p style={{ padding: 20, color: 'var(--slate)', textAlign: 'center', fontSize: 14 }}>{cos ? 'Coșul este gol.' : mesaje.length ? 'Niciun rezultat.' : 'Niciun mesaj încă.'}</p>
                   : conversatii.map(c => {
                     const client = c.alt?.adresa ? clientDupaAdresa.get(c.alt.adresa) : null
                     const activ = sel === c.id
                     return (
-                      <RandGlisabil key={c.id} activ={isAdmin && !cos} onSterge={() => mutaCosGlisare(c)}>
-                      <button onClick={() => deschide(c)}
+                      <RandGlisabil key={c.id} onSterge={isAdmin && !cos && !modSel ? () => mutaCosGlisare(c) : null} onRezolva={!cos && !modSel && c.stare !== 'rezolvat' ? () => rezolva(c) : null}>
+                      <button data-cid={c.id} onClick={() => modSel ? comutaBifa(c.id) : deschide(c)}
                         style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 14px', border: 'none', borderBottom: '1px solid var(--border)', background: activ ? 'var(--blue-light, #E4E8F2)' : '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {modSel && <input type="checkbox" checked={bifate.has(c.id)} readOnly aria-label="Selectează conversația" style={{ flexShrink: 0 }} />}
                           {c.necitite > 0 && <span style={{ width: 8, height: 8, borderRadius: 4, background: '#2B6CB0', flexShrink: 0 }} />}
                           <span style={{ flex: 1, fontSize: 13, fontWeight: c.necitite ? 700 : 600, color: 'var(--blue)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {c.ultim.directie === 'out' && <i className="ti ti-arrow-back-up" style={{ marginRight: 4, color: 'var(--slate)' }} />}{numeP(c.alt)}
@@ -334,6 +386,7 @@ export default function Comunicare() {
                     )
                   })}
               </div>
+              {!mobil && !cos && <div style={{ padding: '6px 12px', borderTop: '1px solid var(--border)', fontSize: 11, color: 'var(--slate)' }}>Taste: j / k = următoarea · e = rezolvat{isAdmin ? ' · # = Coș' : ''}</div>}
             </div>
           )}
           {arataFir && (
@@ -428,14 +481,16 @@ function Fir({ conv, mobil, onInapoi, casuta, client, toast, onTrimis, org, cos,
   )
 }
 
-// ── rând de listă cu glisare spre stânga → buton „Șterge” (doar ecrane tactile; activ doar pentru administrator) ──
-function RandGlisabil({ activ, onSterge, children }) {
+// ── rând de listă cu glisare (doar ecrane tactile) ──
+// spre stânga → buton „Șterge” (administrator) · spre dreapta → „Rezolvat” dintr-o mișcare
+function RandGlisabil({ onSterge, onRezolva, children }) {
   const [dx, setDx] = useState(0)
   const [deschis, setDeschis] = useState(false)
   const start = useRef(null)
   const glisat = useRef(false)
-  if (!activ) return children
+  if (!onSterge && !onRezolva) return children
   const LATIME = 96
+  const min = onSterge ? -LATIME : 0, max = onRezolva ? LATIME : 0
   const poz = deschis ? -LATIME : 0
   const onStart = (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY, orizontal: null }; glisat.current = false }
   const onMove = (e) => {
@@ -444,22 +499,30 @@ function RandGlisabil({ activ, onSterge, children }) {
     if (st.orizontal === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) st.orizontal = Math.abs(ddx) > Math.abs(ddy)
     if (!st.orizontal) return
     glisat.current = true
-    setDx(Math.max(-LATIME, Math.min(0, poz + ddx)))
+    setDx(Math.max(min, Math.min(max, poz + ddx)))
   }
   const onEnd = () => {
     const st = start.current; start.current = null
     if (!st?.orizontal) return
-    setDeschis(dx < -LATIME / 2); setDx(0)
+    if (onRezolva && dx > LATIME / 2) { setDx(0); setDeschis(false); onRezolva(); return }
+    setDeschis(!!onSterge && dx < -LATIME / 2); setDx(0)
   }
   const pozitie = start.current?.orizontal ? dx : poz
   return (
     <div style={{ position: 'relative', overflow: 'hidden', touchAction: 'pan-y' }}
       onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}
       onClickCapture={(e) => { if (e.target.closest?.('[data-sterge]')) return; if (glisat.current) { e.stopPropagation(); e.preventDefault(); glisat.current = false } else if (deschis) { e.stopPropagation(); e.preventDefault(); setDeschis(false) } }}>
-      <button data-sterge onClick={() => { setDeschis(false); onSterge() }} aria-label="Șterge conversația"
-        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: LATIME, background: '#C0392B', color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-        <i className="ti ti-trash" /> Șterge
-      </button>
+      {onRezolva && (
+        <div aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: LATIME, background: '#2F855A', color: '#fff', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <i className="ti ti-check" /> Rezolvat
+        </div>
+      )}
+      {onSterge && (
+        <button data-sterge onClick={() => { setDeschis(false); onSterge() }} aria-label="Șterge conversația"
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: LATIME, background: '#C0392B', color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <i className="ti ti-trash" /> Șterge
+        </button>
+      )}
       <div style={{ position: 'relative', transform: `translateX(${pozitie}px)`, transition: start.current?.orizontal ? 'none' : 'transform .18s ease', background: '#fff' }}>{children}</div>
     </div>
   )
@@ -715,7 +778,7 @@ function PickerArhiva({ onClose, onAdauga, toast }) {
   const lista = (children) => <div style={{ maxHeight: '44vh', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>{children}</div>
 
   let corp
-  if (incarc) corp = <p style={{ color: 'var(--slate)' }}>Se încarcă…</p>
+  if (incarc) corp = <SceletLista randuri={4} />
   else if (!docs.length) corp = <p style={{ color: 'var(--slate)' }}>Nu ai documente în Arhivă la care ai acces.</p>
   else if (q) { // căutare rapidă în toate documentele la care ai acces
     const l = docs.filter(d => [d.nume, d.entityNume, d.tip, d.an].join(' ').toLowerCase().includes(q))

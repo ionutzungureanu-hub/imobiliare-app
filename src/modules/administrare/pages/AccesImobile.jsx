@@ -5,6 +5,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { getImobile, getUsers, getAllAcces, setAcces, deleteUserProfile, updateUserProfile, NIVELURI, getEntitatiEmitente, setAccesEntitate, logAudit } from '../../../shared/firebase/firestore'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const esteUid = (id) => /^[A-Za-z0-9]{20,}$/.test(id || '')
 
@@ -74,7 +75,7 @@ export default function AccesImobile() {
   }
 
   const revocaTot = async (p) => {
-    if (!confirm(`Retragi tot accesul lui „${p.nume || p.email}”?`)) return
+    if (!(await confirma(`Retragi tot accesul lui „${p.nume || p.email}”?`))) return
     for (const id of Object.keys(p.imobile || {})) await seteaza(p, id, 0)
     toast('Acces retras.')
   }
@@ -84,13 +85,13 @@ export default function AccesImobile() {
     catch (e) { toast(mesajEroare(e), 'error') }
   }
   const faManager = async (p) => {
-    if (!confirm(`Retragi drepturile de administrator general lui „${p.nume || p.email}”?`)) return
+    if (!(await confirma(`Retragi drepturile de administrator general lui „${p.nume || p.email}”?`))) return
     try { await updateUserProfile(p.uid, { rol: 'manager' }); toast('Drepturi retrase.'); load() }
     catch (e) { toast(mesajEroare(e), 'error') }
   }
 
   const stergeVechi = async (u) => {
-    if (!confirm(`Ștergi profilul vechi „${u.nume || u.email || u.id}”? Contul de autentificare nu este afectat.`)) return
+    if (!(await confirma(`Ștergi profilul vechi „${u.nume || u.email || u.id}”? Contul de autentificare nu este afectat.`))) return
     try { await deleteUserProfile(u.id); toast('Profil șters.'); load() } catch (e) { toast(mesajEroare(e), 'error') }
   }
 

@@ -14,6 +14,7 @@ import {
 } from '../../../shared/firebase/firestore'
 import DocumentUpload from '../../../shared/components/DocumentUpload'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const ROLURI = ['Chiriaș principal', 'Co-chiriaș', 'Garant', 'Reprezentant', 'Asociat', 'Altul']
 
@@ -141,7 +142,7 @@ export default function Spatii() {
   }
 
   const handleDeleteImobil = async (id, nume) => {
-    if (!confirm(`Ștergi imobilul "${nume}"?`)) return
+    if (!(await confirma(`Ștergi imobilul "${nume}"?`))) return
     await deleteImobil(id); toast('Imobil șters.'); load()
   }
 
@@ -181,7 +182,7 @@ export default function Spatii() {
   }
 
   const handleDeleteSpatiu = async (id, den) => {
-    if (!confirm(`Ștergi spațiul "${den}"?`)) return
+    if (!(await confirma(`Ștergi spațiul "${den}"?`))) return
     await deleteSpatiu(id); toast('Spațiu șters.'); load()
   }
 
@@ -210,7 +211,7 @@ export default function Spatii() {
 
   const handleRemoveClient = async (clientId) => {
     const c = getClient(clientId)
-    if (!confirm(`Elimini "${c?.nume || clientId}" din spațiu?`)) return
+    if (!(await confirma(`Elimini "${c?.nume || clientId}" din spațiu?`))) return
     await removeClientFromSpatiu(modalClienti.id, clientId)
     toast('Client eliminat din spațiu.')
     load()

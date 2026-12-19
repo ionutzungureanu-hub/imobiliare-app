@@ -15,6 +15,7 @@ import {
   luna0, numeLuna, fmtD, inLuna, lunaIncompleta, asteaptaIndexare, parametriScadenta, scadenta,
   textFactura, calcul, construiesteCsv, descarca, emailClient, rotunjeste,
 } from '../services/facturareUtils'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const suma0 = (r) => Number(r.chirie) || 0
 
@@ -113,7 +114,7 @@ export default function FacturareLunara() {
   const marcheazaEmise = async () => {
     if (selectate.length === 0) { toast('Bifează cel puțin un contract.', 'error'); return }
     if (selectate.some(it => calc(it).lipsaCurs)) { toast('Completează cursul RON pentru contractele în EUR.', 'error'); return }
-    if (!confirm(`Marchezi ${selectate.length} chirii ca emise pentru ${numeLuna(luna)}? Nu vor mai apărea în lista „De emis”.`)) return
+    if (!(await confirma(`Marchezi ${selectate.length} chirii ca emise pentru ${numeLuna(luna)}? Nu vor mai apărea în lista „De emis”.`))) return
     setBusy(true)
     try {
       for (const it of selectate) {
@@ -139,7 +140,7 @@ export default function FacturareLunara() {
     catch (e) { toast(mesajEroare(e, 'Nu s-a putut salva numărul'), 'error') }
   }
   const anuleaza = async (it) => {
-    if (!confirm('Anulezi marcajul de emitere? Chiria revine în lista „De emis”.')) return
+    if (!(await confirma('Anulezi marcajul de emitere? Chiria revine în lista „De emis”.'))) return
     try { await deleteFacturareLuna(it.fac.id); logAudit({ actiune: 'marcaj_anulat', tip: 'facturare', id: it.fac.id, imobilId: it.r.imobilId, rezumat: `Marcaj de emitere anulat: ${it.r.numar || it.r.nume}, ${numeLuna(luna)}` }); toast('Marcaj anulat.'); load() } catch (e) { toast(mesajEroare(e), 'error') }
   }
   const activeaza = async (items) => {
@@ -258,7 +259,7 @@ export default function FacturareLunara() {
                     <div className="card-title">Contracte fără facturare lunară activată ({neactivate.length})</div>
                     <div className="card-subtitle">Au chirie și sunt în vigoare, dar nu sunt incluse în listă. Activează-le aici sau din Registru.</div>
                   </div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => confirm(`Activezi facturarea pentru toate cele ${neactivate.length} contracte?`) && activeaza(neactivate)}>Activează toate</button>
+                  <button className="btn btn-ghost btn-sm" onClick={async () => (await confirma(`Activezi facturarea pentru toate cele ${neactivate.length} contracte?`)) && activeaza(neactivate)}>Activează toate</button>
                 </div>
                 <div className="card-body">
                   {neactivate.map(r => (

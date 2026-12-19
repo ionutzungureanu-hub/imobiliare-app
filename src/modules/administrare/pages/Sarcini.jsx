@@ -10,6 +10,7 @@ import {
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { mentiuniDin } from '../../../shared/utils/mentiuni'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const STARI = { de_facut: 'De făcut', lucru: 'În lucru', gata: 'Gata' }
 const CULOARE = { de_facut: 'badge-blue', lucru: 'badge-amber', gata: 'badge-green' }
@@ -142,6 +143,9 @@ export default function Sarcini() {
     setIncarc(false)
   }
   useEffect(() => { incarca() }, [])
+  useEffect(() => { // „Sarcină nouă” din căutarea globală: /sarcini?nou=1
+    if (params.get('nou')) { setForm({}); setParams({}, { replace: true }) }
+  }, [params])
   useEffect(() => { // deschidere directă din notificare: /sarcini?id=…
     const id = params.get('id')
     if (id && lista.length) { const s = lista.find(x => x.id === id); if (s) setForm(s); setParams({}, { replace: true }) }
@@ -166,7 +170,7 @@ export default function Sarcini() {
     try { await saveSarcina({ id: s.id, stare }) } catch (e) { toast(mesajEroare(e, 'Modificare'), 'error'); incarca() }
   }
   const sterge = async (s) => {
-    if (!confirm(`Ștergi sarcina „${s.titlu}”?`)) return
+    if (!(await confirma(`Ștergi sarcina „${s.titlu}”?`))) return
     try { await deleteSarcina(s.id); setForm(null); incarca() } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
   const deschideNotif = async (n) => {
@@ -200,7 +204,7 @@ export default function Sarcini() {
           <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder="Caută…" style={{ flex: 1, minWidth: 160 }} />
         </div>
         <div className="card" style={{ padding: 0 }}>
-          {incarc ? <p style={{ padding: 16, color: 'var(--slate)' }}>Se încarcă…</p>
+          {incarc ? <SceletLista />
             : vizibile.length === 0 ? <p style={{ padding: 24, textAlign: 'center', color: 'var(--slate)' }}>{vedere === 'mele' ? 'Nu ai sarcini deschise.' : 'Nicio sarcină.'}</p>
             : vizibile.map(s => {
               const tarziu = s.termen && s.termen < azi() && s.stare !== 'gata'

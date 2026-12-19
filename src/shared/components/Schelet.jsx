@@ -34,4 +34,17 @@ export function SceletCarduri({ n = 4 }) {
   )
 }
 
+// Listă de rânduri cu două linii (conversații, sarcini)
+export function SceletLista({ randuri = 6 }) {
+  return (
+    <div role="status" aria-label="Se încarcă">
+      {Array.from({ length: randuri }, (_, r) => (
+        <div key={r} style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'grid', gap: 8 }}>
+          <Schelet h={12} w={`${40 + ((r * 11) % 30)}%`} /><Schelet h={10} w={`${60 + ((r * 7) % 30)}%`} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default SceletTabel

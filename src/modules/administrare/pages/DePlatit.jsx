@@ -5,6 +5,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { getEntitatiEmitente, updateFacturaUtilitati } from '../../../shared/firebase/firestore'
 import { uploadDocumentFirebase } from '../services/storageService'
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const lei = (v) => (Number(v) || 0).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const zi = (iso) => (iso ? String(iso).split('T')[0].split('-').reverse().join('.') : '–')
@@ -72,7 +73,7 @@ export default function DePlatit({ facturi, locuri, imobile, contPlata, onSchimb
     setSaving(false)
   }
   const anuleaza = async (f) => {
-    if (!window.confirm('Anulezi marcajul de plată? Factura revine la „De plătit”.')) return
+    if (!(await confirma('Anulezi marcajul de plată? Factura revine la „De plătit”.'))) return
     try { await updateFacturaUtilitati(f.id, { plata: null }); toast('Marcaj anulat.'); await onSchimbat() }
     catch (e) { toast(mesajEroare(e, 'Anulare'), 'error') }
   }

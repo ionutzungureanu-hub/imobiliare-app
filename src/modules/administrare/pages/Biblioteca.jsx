@@ -9,6 +9,7 @@ import { getDocumente, addDocument, updateDocument, deleteDocument, getClienti, 
 import { uploadDocumentFirebase, formatBytes } from '../services/storageService'
 import { FirmeDocumente } from './RegistruFirme'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { confirma } from '../../../shared/components/Confirmare'
 
 // Tipuri predefinite per categorie
 const TIPURI = {
@@ -147,7 +148,7 @@ export default function Biblioteca() {
   }
 
   const handleDelete = async (doc) => {
-    if (!confirm(`Ștergi "${doc.nume}"?`)) return
+    if (!(await confirma(`Ștergi "${doc.nume}"?`))) return
     await deleteDocument(doc.id)
     toast('Document șters.')
     loadAll()

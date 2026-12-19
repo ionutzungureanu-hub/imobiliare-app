@@ -7,6 +7,7 @@ import { SceletTabel } from '../../../shared/components/Schelet'
 import StareGoala from '../../../shared/components/StareGoala'
 import { getFacturariPeStatus, updateFacturareLuna, logAudit, getImobile } from '../../../shared/firebase/firestore'
 import { fmtD, numeLuna } from '../services/facturareUtils'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const azi = () => new Date().toISOString().slice(0, 10)
 const zileIntarziere = (scad) => scad ? Math.round((new Date(azi() + 'T12:00:00') - new Date(scad + 'T12:00:00')) / 86400000) : 0
@@ -69,7 +70,7 @@ export default function Incasari() {
     setBusy(false)
   }
   const anuleaza = async (f) => {
-    if (!confirm('Anulezi încasarea? Factura revine la neîncasate.')) return
+    if (!(await confirma('Anulezi încasarea? Factura revine la neîncasate.'))) return
     try {
       await updateFacturareLuna(f.id, { status: 'emis', dataIncasare: '' })
       logAudit({ actiune: 'incasare_anulata', tip: 'facturare', id: f.id, imobilId: f.imobilId, rezumat: `Încasare anulată: contract ${f.contractNr || '—'}, ${numeLuna(f.luna)}` })

@@ -6,6 +6,7 @@ import { getUsers, getAllAcces, updateUserProfile, deleteUserProfile, setAcces, 
 import { creeazaUtilizator, reseteazaParola, seteazaDezactivat, stergeUtilizator, mementoApel } from '../../../shared/services/utilizatoriApi'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { useImobile } from '../../../shared/hooks/useImobile'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const esteUid = (id) => /^[A-Za-z0-9]{20,}$/.test(id || '')
 const numeIm = (i) => i.nume || i.denumire || i.id
@@ -126,12 +127,12 @@ export default function Utilizatori() {
   }
 
   const sterge = async (u) => {
-    if (!confirm(`Ștergi definitiv contul „${u.nume || u.username || u.email}”?`)) return
+    if (!(await confirma(`Ștergi definitiv contul „${u.nume || u.username || u.email}”?`))) return
     try { await stergeUtilizator(u.id); logAudit({ actiune: 'cont_sters', tip: 'persoana', id: u.id, rezumat: `Cont șters: ${u.nume || afisUser(u)}` }); toast('Cont șters.'); load() } catch (e) { toast(e.message, 'error') }
   }
 
   const stergeVechi = async (u) => {
-    if (!confirm(`Ștergi profilul vechi „${u.nume || u.email || u.id}”?`)) return
+    if (!(await confirma(`Ștergi profilul vechi „${u.nume || u.email || u.id}”?`))) return
     try { await deleteUserProfile(u.id); toast('Profil șters.'); load() } catch (e) { toast(mesajEroare(e), 'error') }
   }
 

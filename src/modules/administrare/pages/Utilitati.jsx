@@ -19,6 +19,7 @@ import { exportDateContoare, exportIstoricContor } from '../services/exportConto
 import { fmt } from '../../../shared/utils'
 import { SceletTabel } from '../../../shared/components/Schelet'
 import SelectorLocatie from '../../../shared/components/SelectorLocatie'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const TODAY = new Date().toISOString().split('T')[0]
 
@@ -287,7 +288,7 @@ function ContorCard({ contor, citiri, preturi, onSave, onDelete, onExportIstoric
                                 <i className="ti ti-pencil" style={{ fontSize: 11 }} />
                               </button>
                               <button className="remove-btn" title="Șterge"
-                                onClick={() => { if(confirm('Ștergi această citire?')) deleteCitire2(cit.id).then(onSave) }}>
+                                onClick={async () => { if((await confirma('Ștergi această citire?'))) deleteCitire2(cit.id).then(onSave) }}>
                                 <i className="ti ti-x" style={{ fontSize: 11 }} />
                               </button>
                             </div>
@@ -488,7 +489,7 @@ export default function Utilitati() {
   const modUtilitati = spatiu?.modUtilitati || (client?.tip === 'PJ' ? 'factura' : 'nota')
 
   const handleDeleteContor = async (c) => {
-    if (!confirm(`Ștergi contorul "${c.denumire || c.tip}" și toate citirile?`)) return
+    if (!(await confirma(`Ștergi contorul "${c.denumire || c.tip}" și toate citirile?`))) return
     await deleteContor(c.id); toast('Contor șters.'); loadContoare()
   }
 

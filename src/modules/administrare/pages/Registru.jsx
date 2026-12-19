@@ -8,6 +8,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { azi, esteActiv, listaEntitati, ENTITATI_IMPLICITE } from '../services/registruUtils'
 import { SceletTabel } from '../../../shared/components/Schelet'
 import StareGoala from '../../../shared/components/StareGoala'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const normCui = v => String(v || '').toUpperCase().replace(/\s|-/g, '').replace(/^RO/, '')
 const normCnp = v => String(v || '').replace(/\D/g, '')
@@ -131,7 +132,7 @@ export default function Registru({ tip, serii }) {
     if (form.dataStart && form.dataFinal && form.dataFinal < form.dataStart) { toast('Data final este înaintea datei de început.', 'error'); return }
     if (form.spatiuId) {
       const dublura = rows.find(r => r.id !== form.id && r.spatiuId === form.spatiuId && esteActiv(r))
-      if (dublura && esteActiv(form) && !confirm(`Spațiul are deja un contract activ (${dublura.numar || dublura.nume}). Salvezi oricum?`)) return
+      if (dublura && esteActiv(form) && !(await confirma(`Spațiul are deja un contract activ (${dublura.numar || dublura.nume}). Salvezi oricum?`))) return
     }
     setSaving(true)
     try {
@@ -144,7 +145,7 @@ export default function Registru({ tip, serii }) {
   }
 
   const sterge = async r => {
-    if (!confirm(`Ștergi din registru contractul ${r.numar || r.nume}?`)) return
+    if (!(await confirma(`Ștergi din registru contractul ${r.numar || r.nume}?`))) return
     try { await deleteRegistruRand(r.id); toast('Rând șters.'); load() }
     catch (e) { console.error(e); toast(mesajEroare(e, 'Ștergerea a eșuat'), 'error') }
   }
@@ -157,7 +158,7 @@ export default function Registru({ tip, serii }) {
       return a && ((a.dataStart || '') !== (r.dataStart || '') || (a.dataFinal || '') !== (r.dataFinal || ''))
     })
     if (!diferite.length) { toast('Registrul este deja sincronizat cu spațiile.'); return }
-    if (!confirm(`${diferite.length} contracte au date diferite față de spații. Preiei datele din spații?`)) return
+    if (!(await confirma(`${diferite.length} contracte au date diferite față de spații. Preiei datele din spații?`))) return
     try {
       for (const r of diferite) {
         const a = spatii.find(s => s.id === r.spatiuId).clienti.find(x => x.clientId === r.clientId)

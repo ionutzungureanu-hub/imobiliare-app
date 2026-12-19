@@ -7,6 +7,7 @@ import { useMeniu } from '../../../shared/context/MeniuContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { getUsers } from '../../../shared/firebase/firestore'
 import { MODULE, SECTIUNI, MODULE_PE_CHEIE, BARA_IMPLICIT, MAX_BARA, moduleOrdonate, valoareStandard } from '../../../shared/config/moduleCatalog'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const esteUid = (id) => /^[A-Za-z0-9]{20,}$/.test(id || '')
 const COLOANE = [['d', 'Desktop', 'ti-device-desktop'], ['m', 'Mobil', 'ti-device-mobile'], ['h', 'Acasă', 'ti-home']]
@@ -72,8 +73,8 @@ export default function AdministrareMeniu() {
     if (Object.keys(pers).length === 0) delete n.persoane[persoana]
   })
   const resetPersoana = () => schimba(n => { if (n.persoane) delete n.persoane[persoana] })
-  const resetStandard = () => {
-    if (!confirm('Revii la meniul standard implicit? Excepțiile pe persoană rămân.')) return
+  const resetStandard = async () => {
+    if (!(await confirma('Revii la meniul standard implicit? Excepțiile pe persoană rămân.'))) return
     schimba(n => { delete n.standard; delete n.ordine; delete n.bara })
   }
   const nrExceptii = (uid) => Object.values(draft.persoane?.[uid] || {}).reduce((s, v) => s + Object.keys(v).length, 0)

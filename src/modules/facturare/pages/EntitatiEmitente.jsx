@@ -6,6 +6,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { getEntitatiEmitente, saveEntitateEmitenta, deleteEntitateEmitenta, getRegistru, logAudit } from '../../../shared/firebase/firestore'
 import { TVA_IMPLICIT } from '../services/facturareUtils'
 import StareGoala from '../../../shared/components/StareGoala'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const gol = (nume = '') => ({
   nume, cui: '', serie: '', furnizor: 'fgo', tva: TVA_IMPLICIT,
@@ -56,7 +57,7 @@ export default function EntitatiEmitente({ incorporat = false } = {}) {
   }
 
   const sterge = async (e) => {
-    if (!confirm(`Ștergi entitatea „${e.nume}”? Contractele rămân, dar nu vor mai putea fi facturate până o recreezi.`)) return
+    if (!(await confirma(`Ștergi entitatea „${e.nume}”? Contractele rămân, dar nu vor mai putea fi facturate până o recreezi.`))) return
     try { await deleteEntitateEmitenta(e.id); logAudit({ actiune: 'entitate_stearsa', tip: 'entitate', id: e.id, rezumat: `Entitate ștearsă: ${e.nume}` }); toast('Entitate ștearsă.'); load() } catch (er) { toast(mesajEroare(er), 'error') }
   }
 

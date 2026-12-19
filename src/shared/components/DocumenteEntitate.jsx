@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { getDocumenteDe, addDocument, updateDocument, deleteDocument, getDocumenteFurnizor, addDocumentFurnizor } from '../firebase/firestore'
 import { uploadDocumentFirebase, formatBytes } from '../../modules/administrare/services/storageService'
 import { mesajEroare } from '../utils/eroare'
+import { confirma } from './Confirmare'
 
 // Actele unei entități (client, imobil, furnizor), chiar în fișa ei. Sunt aceleași documente ca în Bibliotecă.
 const TIPURI = {
@@ -70,7 +71,7 @@ export default function DocumenteEntitate({ entityType, entityId, entityNume, ti
     try { await updateDocument(d.id, { nume: n.trim() }); await incarca() } catch (e) { toast(mesajEroare(e, 'Redenumire'), 'error') }
   }
   const sterge = async (d) => {
-    if (!window.confirm(`Ștergi „${d.nume}”?`)) return
+    if (!(await confirma(`Ștergi „${d.nume}”?`))) return
     try { await deleteDocument(d.id); toast('Document șters.'); await incarca() } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
 

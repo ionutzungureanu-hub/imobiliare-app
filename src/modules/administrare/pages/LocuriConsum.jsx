@@ -6,6 +6,7 @@ import { useImobile } from '../../../shared/hooks/useImobile'
 import { getLocuriConsum, addLocConsum, updateLocConsum, deleteLocConsum, getEntitatiEmitente, getFacturiUtilitati } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { FRECVENTE, etFrecventa, facturiLoc, frecventaLoc, sugereaza, seMatchFurnizor } from '../services/frecventaFacturi'
+import { confirma } from '../../../shared/components/Confirmare'
 
 export const CATEGORII = [
   { k: 'energie',   et: 'Energie electrică', ic: 'ti-bolt' },
@@ -76,7 +77,7 @@ export default function LocuriConsum({ incorporat = false, locuri: extLocuri, fa
     setSaving(false)
   }
   const sterge = async (l) => {
-    if (!window.confirm(`Ștergi locul de consum ${l.codLocConsum || l.pod || l.codClient}?`)) return
+    if (!(await confirma(`Ștergi locul de consum ${l.codLocConsum || l.pod || l.codClient}?`))) return
     try { await deleteLocConsum(l.id); await incarca() } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
   const set = (c) => (e) => setForm(f => ({ ...f, [c]: e.target.value }))

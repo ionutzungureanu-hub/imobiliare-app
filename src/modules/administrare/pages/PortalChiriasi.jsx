@@ -12,6 +12,7 @@ import {
   getIndexuriPrimite, getContoareSpatiu, getComunicari, getClienti, logTrimitere,
 } from '../../../shared/firebase/firestore'
 import { MESAJ_IMPLICIT, mesajPortal, numeContor } from '../services/portalMesaj'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const dataRo = (ts) => ts?.seconds ? new Date(ts.seconds * 1000).toLocaleString('ro-RO', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 const ETICHETE_TRIMITERE = { link_indexuri: 'Link indexuri', cartonas: 'Cartonaș consumuri', pdf: 'PDF utilități', mesaj: 'E-mail' }
@@ -71,7 +72,7 @@ export default function PortalChiriasi() {
     setBusy('')
   }
   const regenereaza = async (p) => {
-    if (!confirm('Regenerezi linkul? Linkul vechi încetează să funcționeze și trebuie retrimis chiriașului.')) return
+    if (!(await confirma('Regenerezi linkul? Linkul vechi încetează să funcționeze și trebuie retrimis chiriașului.'))) return
     setBusy(p.spatiuId)
     try {
       await savePortal({ ...p, token: genTokenPortal() })

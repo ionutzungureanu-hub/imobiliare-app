@@ -5,6 +5,7 @@ import { useImobile } from '../../../shared/hooks/useImobile'
 import { getFacturiUtilitati, getLocuriConsum } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
+import { SceletTabel } from '../../../shared/components/Schelet'
 
 const LUNI = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const nr = (v, z = 0) => (Number(v) || 0).toLocaleString('ro-RO', { minimumFractionDigits: z, maximumFractionDigits: z })
@@ -108,7 +109,7 @@ export default function RaportUtilitati() {
         <button className="btn btn-ghost btn-sm" onClick={exportCsv}><i className="ti ti-download" /> Export CSV</button>
       </div>
 
-      {loading ? <div className="card"><div className="empty"><p>Se încarcă…</p></div></div> : (
+      {loading ? <SceletTabel randuri={6} coloane={5} /> : (
         <>
           {isAdmin && fara > 0 && <div style={{ marginBottom: 12, fontSize: 13, color: '#a15c00' }}>⚠ {fara} facturi nu sunt atribuite unui imobil și nu apar aici. Le atribui din „Facturi utilități (e-mail)".</div>}
           {imobileVizibile.map((im) => {
