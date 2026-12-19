@@ -658,9 +658,10 @@ function Mesaj({ m, toast, onSterge }) {
       {(m.atasamente || []).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {m.atasamente.map((a, i) => (
-            <span key={i} style={{ display: 'inline-flex', gap: 2 }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => descarca(i)}><i className="ti ti-paperclip" /> {a.nume} <small style={{ color: 'var(--slate)' }}>{marime(a.marime || 0)}</small></button>
-              {!a.inline && (salvate[i]
+            <span key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', maxWidth: '100%' }}>
+              <button className="btn btn-ghost btn-sm" style={{ maxWidth: '100%', textAlign: 'left', height: 'auto', whiteSpace: 'normal', wordBreak: 'break-word' }} onClick={() => descarca(i)}><i className="ti ti-paperclip" /> {a.nume} <small style={{ color: 'var(--slate)' }}>{marime(a.marime || 0)}</small></button>
+              {/* Mail de pe iPhone trimite și PDF-urile „inline”: ascundem butonul doar pentru imaginile mici din semnături */}
+              {!(a.inline && /^image\//.test(a.tip || '') && (a.marime || 0) < 20000) && (salvate[i]
                 ? <span className="badge badge-green" style={{ alignSelf: 'center' }}><i className="ti ti-check" /> Salvat</span>
                 : <button className="btn btn-ghost btn-sm" onClick={() => setArhiveaza(i)} title="Salvează în Arhiva de documente"><i className="ti ti-archive" /> În arhivă</button>)}
             </span>
