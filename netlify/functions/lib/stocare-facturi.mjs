@@ -84,3 +84,23 @@ export async function salveazaInArhiva(path, buf, contentType, randomUUID) {
   console.error('salveazaInArhiva:', ultima?.message)
   return null
 }
+
+// Tipul real al unui fișier: e-mailurile trimit adesea PDF-uri / poze ca „application/octet-stream”, iar telefonul
+// nu le poate afișa (pagină albă). Recunoaștem după conținut, apoi după extensie.
+const DUPA_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic',
+  txt: 'text/plain', csv: 'text/csv', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip' }
+export function tipFisier(nume, buf, declarat) {
+  const d = String(declarat || '').toLowerCase().split(';')[0].trim()
+  const generic = !d || d === 'application/octet-stream' || d === 'binary/octet-stream' || d === 'application/x-download' || d === 'application/force-download'
+  if (!generic) return d
+  const h = buf?.subarray?.(0, 12)
+  if (h?.length >= 4) {
+    if (h.subarray(0, 4).toString() === '%PDF') return 'application/pdf'
+    if (h[0] === 0xFF && h[1] === 0xD8) return 'image/jpeg'
+    if (h[0] === 0x89 && h.subarray(1, 4).toString() === 'PNG') return 'image/png'
+    if (h.subarray(0, 3).toString() === 'GIF') return 'image/gif'
+  }
+  const ext = String(nume || '').split('.').pop().toLowerCase()
+  return DUPA_EXT[ext] || 'application/octet-stream'
+}
