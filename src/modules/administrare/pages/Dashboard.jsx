@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getFacturiUtilitati, getLocuriConsum, getIndexuriPrimite, getFacturariPeStatus, getSarcini } from '../../../shared/firebase/firestore'
+import { getRegistru, getSpatii, getImobile, getEntitatiEmitente, getFacturariLuna, getFacturiUtilitati, getLocuriConsum, getIndexuriPrimite, getFacturariPeStatus, getNecititeVechi, getCasute, getSarcini } from '../../../shared/firebase/firestore'
 import { esteActiv, azi } from '../services/registruUtils'
 import { facturiAsteptate } from '../services/facturiLipsa'
 import { luna0, numeLuna, sumarDeEmis, fmtD } from '../../facturare/services/facturareUtils'
-import GraficeDashboard from '../components/GraficeDashboard'
+const GraficeDashboard = lazy(() => import('../components/GraficeDashboard')) // se încarcă doar când ajungi la ele
 import { SceletCarduri } from '../../../shared/components/Schelet'
 import Topbar from '../../../shared/components/Topbar'
 import { useAuth } from '../../../shared/context/AuthContext'
@@ -60,14 +60,133 @@ const GRUPURI = [
 
 const zileLa = (d) => Math.ceil((new Date(d + 'T12:00:00') - new Date(azi() + 'T12:00:00')) / 86400000)
 
+
+// ── Elemente grafice (desenate în pagină, fără imagini sau biblioteci) ──
+const NAVY = '#14213D', AUR = '#B8975A', AUR_DESCHIS = '#D9BF8A'
+const lei = (n) => Number(n || 0).toLocaleString('ro-RO', { maximumFractionDigits: 0 })
+
+// Cheia din logoul Rentis
+const Cheie = ({ culoare = AUR_DESCHIS, w = 34 }) => (
+  <svg width={w} height={Math.round(w * 16 / 40)} viewBox="0 0 40 16" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <circle cx="8" cy="8" r="5" fill="none" stroke={culoare} strokeWidth="2" />
+    <path d="M13 8h24M30 8v5M35 8v4" stroke={culoare} strokeWidth="2" strokeLinecap="round" fill="none" />
+  </svg>
+)
+
+// Banda de sus: data, salut, câte lucruri sunt de rezolvat; sub ea linia aurie cu cheie, ca în logo
+function Hero({ nume, nr }) {
+  const acum = new Date()
+  const data = acum.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })
+  const h = acum.getHours()
+  const salut = h < 11 ? 'Bună dimineața' : h < 18 ? 'Bună ziua' : 'Bună seara'
+  const fraza = nr == null ? '\u00A0' : nr === 0 ? 'Nimic urgent azi.' : nr === 1 ? 'Ai un lucru de rezolvat azi.' : `Ai ${nr} lucruri de rezolvat azi.`
+  return (
+    <div style={{ background: NAVY, borderRadius: 14, padding: '18px 20px 14px', marginBottom: 16 }}>
+      <div style={{ fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: AUR_DESCHIS }}>{data}</div>
+      <div style={{ fontFamily: 'var(--serif)', fontSize: 30, lineHeight: 1.15, color: '#fff', margin: '6px 0 2px' }}>{salut}, {nume}.</div>
+      <div style={{ fontSize: 14, color: 'rgba(255,255,255,.82)', minHeight: 20 }}>{fraza}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
+        <div style={{ flex: 1, height: 1, background: AUR }} /><Cheie /><div style={{ flex: 1, height: 1, background: AUR }} />
+      </div>
+    </div>
+  )
+}
+
+// Cât s-a încasat din ce s-a facturat în luna curentă
+function InelIncasari({ luna, facturat, incasat, to, navigate }) {
+  const p = facturat > 0 ? Math.min(100, Math.round(incasat / facturat * 100)) : 0
+  const R = 38, C = 2 * Math.PI * R
+  return (
+    <button onClick={() => navigate(to)} className="dashboard-btn card" style={{ display: 'flex', gap: 16, alignItems: 'center', padding: 16, textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer', width: '100%' }}>
+      <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`${p}% încasat`} style={{ flexShrink: 0 }}>
+        <circle cx="46" cy="46" r={R} fill="none" stroke="var(--border)" strokeWidth="8" />
+        <circle cx="46" cy="46" r={R} fill="none" stroke={AUR} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${C * p / 100} ${C}`} transform="rotate(-90 46 46)" />
+        <text x="46" y="52" textAnchor="middle" fontSize="19" fontWeight="700" fill="var(--ink)">{facturat > 0 ? `${p}%` : '—'}</text>
+      </svg>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 600 }}>Încasat în {numeLuna(luna)}</div>
+        <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>{lei(incasat)} lei</div>
+        <div style={{ fontSize: 12, color: 'var(--slate)' }}>{facturat > 0 ? `din ${lei(facturat)} lei facturat` : 'nicio factură emisă încă'}</div>
+      </div>
+    </button>
+  )
+}
+
+// Axa următoarelor 30 de zile: contracte care expiră, facturi de plătit, chirii de încasat
+function Urmatoarele30({ evenimente, navigate }) {
+  const ev = [...evenimente].sort((a, b) => a.zile - b.zile)
+  const cand = (z) => z === 0 ? 'azi' : z === 1 ? 'mâine' : `în ${z} zile`
+  return (
+    <div className="card" style={{ padding: '14px 16px', minWidth: 0 }}>
+      <div style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 600, marginBottom: 12 }}>Următoarele 30 de zile</div>
+      <div style={{ position: 'relative', height: 22, margin: '0 7px' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 2, background: 'var(--border)' }} />
+        {ev.map((e, i) => <span key={i} title={e.eticheta} style={{ position: 'absolute', left: `${Math.min(e.zile, 30) / 30 * 100}%`, top: 4, width: 14, height: 14, marginLeft: -7, borderRadius: '50%', background: e.culoare, border: '2px solid var(--white, #fff)', boxSizing: 'border-box' }} />)}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--slate)', margin: '2px 0 10px' }}><span>azi</span><span>+10</span><span>+20</span><span>+30</span></div>
+      {ev.length === 0
+        ? <div style={{ fontSize: 13, color: 'var(--slate)' }}>Nimic programat în următoarele 30 de zile.</div>
+        : ev.slice(0, 3).map((e, i) => (
+          <div key={i} onClick={() => e.to && navigate(e.to)} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 13, padding: '3px 0', cursor: e.to ? 'pointer' : 'default' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: e.culoare, flexShrink: 0, alignSelf: 'center' }} />
+            <span style={{ color: 'var(--slate)', whiteSpace: 'nowrap' }}>{cand(e.zile)}</span><span style={{ minWidth: 0 }}>{e.eticheta}</span>
+          </div>
+        ))}
+    </div>
+  )
+}
+
+// Scurtături: modulele bifate pentru Acasă în Configurare → Meniu (le alege fiecare)
+function Scurtaturi({ lista, navigate }) {
+  if (!lista.length) return null
+  return (
+    <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 16 }}>
+      {lista.map(i => (
+        <button key={i.to} onClick={() => navigate(i.to)} className="dashboard-btn"
+          style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid var(--border)', borderRadius: 20, padding: '8px 14px', fontSize: 13, fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', fontFamily: 'inherit' }}>
+          <i className={`ti ${i.icon}`} style={{ color: AUR, fontSize: 17 }} /> {i.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Montează conținutul abia când ajunge aproape de ecran (graficele nu încetinesc deschiderea paginii)
+function CandVizibil({ children, inaltime = 260 }) {
+  const ref = useRef(null)
+  const [vazut, setVazut] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (vazut || !ref.current) return
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVazut(true); o.disconnect() } }, { rootMargin: '300px' })
+    o.observe(ref.current)
+    return () => o.disconnect()
+  }, [vazut])
+  return <div ref={ref} style={{ minHeight: vazut ? undefined : inaltime }}>{vazut && <Suspense fallback={<div style={{ minHeight: inaltime }} />}>{children}</Suspense>}</div>
+}
+
 // Indicatori și alerte calculate din datele la care utilizatorul are acces. Fiecare sursă se încarcă independent:
 // dacă una eșuează, restul se afișează.
-function Alerte({ navigate, vizibil, isAdmin }) {
+function Alerte({ navigate, vizibil, isAdmin, nume, scurtaturi }) {
   const [d, setD] = useState(null)
-  const { user: utilizator } = useAuth()
+  const { user: utilizator, casuteIds } = useAuth()
+  const [emailVechi, setEmailVechi] = useState(0)
+  // ultimele cifre calculate: apar imediat la deschidere, apoi se actualizează
+  const cheieCache = `dash_v1_${utilizator?.uid || ''}`
+  const cache = useMemo(() => { try { return JSON.parse(localStorage.getItem(cheieCache) || 'null') } catch { return null } }, [cheieCache])
   const [sarcini, setSarcini] = useState([])
   useEffect(() => { getSarcini().then(l => setSarcini(l.filter(s => s.stare !== 'gata' && s.atribuit?.uid === utilizator?.uid))).catch(() => {}) }, [utilizator?.uid])
   const luna = luna0()
+
+  useEffect(() => { // e-mailuri necitite de peste 2 zile (doar dacă ai acces la E-mail)
+    if (!vizibil('comunicare')) return
+    let viu = true
+    ;(async () => {
+      const ids = isAdmin ? (await getCasute()).map(c => c.id) : casuteIds
+      const l = await getNecititeVechi(ids, 2)
+      if (viu) setEmailVechi(l.length)
+    })().catch(() => {})
+    return () => { viu = false }
+  }, [casuteIds?.join(','), isAdmin])
 
   useEffect(() => {
     let viu = true
@@ -77,7 +196,7 @@ function Alerte({ navigate, vizibil, isAdmin }) {
     ]).then(([a, b, sp, en, fa, fu, ix, im, ne, lc]) => {
       if (!viu) return
       const v = (x) => x.status === 'fulfilled' ? x.value : null
-      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], lipsa: facturiAsteptate(v(fu) || [], v(lc) || []), indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [] })
+      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], lipsa: facturiAsteptate(v(fu) || [], v(lc) || []), utilitati: v(fu) || [], indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [] })
     })
     return () => { viu = false }
   }, [])
@@ -94,7 +213,13 @@ function Alerte({ navigate, vizibil, isAdmin }) {
     return { active: active.length, exp, expirate, sumar, ocupate, totalSp: d.spatii?.length ?? null }
   }, [d])
 
-  if (!calc) return <div style={{ marginBottom: 28 }}><SceletCarduri n={4} /></div>
+  if (!calc) return (
+    <div style={{ marginBottom: 28 }}>
+      <Hero nume={nume} nr={cache?.nr ?? null} />
+      {cache?.luna === luna && vizibil('facturi') && <div style={{ marginBottom: 16 }}><InelIncasari luna={luna} facturat={cache.facturat} incasat={cache.incasat} to="/facturi?tab=incasari" navigate={navigate} /></div>}
+      <SceletCarduri n={4} />
+    </div>
+  )
 
   const Tile = ({ label, val, sub, culoare, to, icon }) => (
     <button onClick={() => to && navigate(to)} className="dashboard-btn" disabled={!to}
@@ -142,21 +267,66 @@ function Alerte({ navigate, vizibil, isAdmin }) {
   if ((d.indexuri?.length ?? 0) > 0) alerte.push(<Linie key="ixv" icon="ti-checks" culoare="var(--blue)" to="/citire?tab=validare">
     <strong>{d.indexuri.length}</strong> indexuri primite de la chiriași, de validat</Linie>)
 
+  // facturi de utilități: scadență depășită sau în 30 de zile (doar neplătite)
+  const utilNeplatite = vizibil('facturi_utilitati') ? (d.utilitati || []).filter(f => Number(f.totalCuTva) > 0 && !f.plata && f.scadenta && !Number.isNaN(zileLa(f.scadenta))) : []
+  const utilRestante = utilNeplatite.filter(f => zileLa(f.scadenta) < 0)
+  if (utilRestante.length) alerte.push(<Linie key="utilr" icon="ti-bolt-off" culoare="var(--red)" to="/facturi-utilitati?tab=deplatit">
+    <strong>{utilRestante.length}</strong> {utilRestante.length === 1 ? 'factură de utilități are' : 'facturi de utilități au'} scadența depășită</Linie>)
+  const util7 = utilNeplatite.filter(f => zileLa(f.scadenta) >= 0 && zileLa(f.scadenta) <= 7)
+  if (util7.length) alerte.push(<Linie key="util7" icon="ti-bolt" culoare="var(--amber)" to="/facturi-utilitati?tab=deplatit">
+    <strong>{util7.length}</strong> {util7.length === 1 ? 'factură de utilități scadentă' : 'facturi de utilități scadente'} în 7 zile</Linie>)
+  if (emailVechi > 0) alerte.push(<Linie key="mailv" icon="ti-mail" culoare="var(--amber)" to="/comunicare">
+    <strong>{emailVechi}</strong> {emailVechi === 1 ? 'e-mail necitit' : 'e-mailuri necitite'} de peste 2 zile</Linie>)
+  // cele mai grave primele (roșu → galben → albastru)
+  const grav = (a) => a.props.culoare === 'var(--red)' ? 0 : a.props.culoare === 'var(--amber)' ? 1 : 2
+  alerte.sort((a, b) => grav(a) - grav(b))
+
+  // încasat din facturat, luna curentă
+  const facturateLuna = (d.facturate || []).filter(f => f.status === 'emis' || f.status === 'incasat')
+  const facturat = facturateLuna.reduce((t, f) => t + (Number(f.total) || 0), 0)
+  const incasat = facturateLuna.filter(f => f.status === 'incasat').reduce((t, f) => t + (Number(f.total) || 0), 0)
+
+  // evenimente pe axa următoarelor 30 de zile
+  const evenimente = []
+  exp.filter(x => x.zile <= 30).forEach(x => evenimente.push({ zile: x.zile, eticheta: `Contractul ${x.r.numar || x.r.nume || ''} expiră`.replace('  ', ' '), culoare: x.zile <= 14 ? '#E24B4A' : '#BA7517', to: '/contracte' }))
+  utilNeplatite.filter(f => zileLa(f.scadenta) >= 0 && zileLa(f.scadenta) <= 30).forEach(f => evenimente.push({ zile: zileLa(f.scadenta), eticheta: `${f.furnizor || 'Factură'} de plătit (${lei(f.totalCuTva)} lei)`, culoare: '#BA7517', to: '/facturi-utilitati?tab=deplatit' }))
+  if (vizibil('facturi')) {
+    const perZi = {}
+    ;(d.neincasate || []).filter(f => f.dataScadenta && zileLa(f.dataScadenta) >= 0 && zileLa(f.dataScadenta) <= 30).forEach(f => { const z = zileLa(f.dataScadenta); (perZi[z] ||= []).push(f) })
+    Object.entries(perZi).forEach(([z, l]) => evenimente.push({ zile: Number(z), eticheta: `${l.length} ${l.length === 1 ? 'chirie de încasat' : 'chirii de încasat'} (${lei(l.reduce((t, f) => t + (Number(f.total) || 0), 0))} lei)`, culoare: '#1D9E75', to: '/facturi?tab=incasari' }))
+  }
+  const arataInel = vizibil('facturi')
+
   return (
     <div style={{ marginBottom: 28 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <SalveazaCache cheie={cheieCache} val={{ nr: alerte.length, luna, facturat, incasat }} />
+      <Hero nume={nume} nr={alerte.length} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {arataInel && <InelIncasari luna={luna} facturat={facturat} incasat={incasat} to="/facturi?tab=incasari" navigate={navigate} />}
+        <Urmatoarele30 evenimente={evenimente} navigate={navigate} />
+      </div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-header"><div className="card-title">De rezolvat acum</div></div>
+        {alerte.length ? alerte : <div style={{ padding: '14px 16px', fontSize: 13, color: 'var(--green)' }}><i className="ti ti-circle-check" /> Nimic urgent acum.</div>}
+      </div>
+      <Scurtaturi lista={scurtaturi} navigate={navigate} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
         <Tile icon="ti-file-text" label="Contracte active" val={calc.active} to="/contracte" culoare="var(--blue)" />
         {calc.totalSp != null && <Tile icon="ti-building" label="Ocupare spații" val={calc.totalSp ? `${Math.round(calc.ocupate / calc.totalSp * 100)}%` : '—'} sub={`${calc.ocupate} din ${calc.totalSp} ocupate`} to="/spatii" culoare="var(--green)" />}
         <Tile icon="ti-clock" label="Expiră în 90 de zile" val={exp.length} to="/contracte" culoare={exp30.length ? 'var(--red)' : exp.length ? 'var(--amber)' : 'var(--green)'} />
         {vizibil('facturi') && <Tile icon="ti-receipt" label={`De emis — ${numeLuna(luna)}`} val={sumar.deEmis} to="/facturi?tab=lunar" culoare="var(--blue)" />}
       </div>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-header"><div className="card-title">Necesită atenția ta</div></div>
-        {alerte.length ? alerte : <div style={{ padding: '14px 16px', fontSize: 13, color: 'var(--green)' }}><i className="ti ti-circle-check" /> Nimic urgent acum.</div>}
-      </div>
-      <GraficeDashboard imobile={d.imobile} spatii={d.spatii} contracte={[...d.comercial, ...d.rezidential]} arataVenituri={vizibil('facturi')} />
+      <CandVizibil>
+        <GraficeDashboard imobile={d.imobile} spatii={d.spatii} contracte={[...d.comercial, ...d.rezidential]} arataVenituri={vizibil('facturi')} />
+      </CandVizibil>
     </div>
   )
+}
+
+function SalveazaCache({ cheie, val }) {
+  const txt = JSON.stringify(val)
+  useEffect(() => { try { localStorage.setItem(cheie, txt) } catch { /* fără spațiu / mod privat */ } }, [cheie, txt])
+  return null
 }
 
 export default function Dashboard() {
@@ -166,9 +336,11 @@ export default function Dashboard() {
   // Cartonaș vizibil = modulul e vizibil pe acest dispozitiv ȘI e bifat pentru Acasă
   const arata = (cale) => { const m = moduleDinCale(cale); return !m || (vizibil(m.key) && vizibil(m.key, 'h')) }
 
+  const scurtaturi = GRUPURI.flatMap(g => g.itemi).filter(i => arata(i.to) && !(i.adminOnly && !isAdmin))
+
   return (
     <>
-      <Topbar title="Dashboard" subtitle={`Bun venit, ${profile?.apelativ || profile?.nume || 'Utilizator'}!`}>
+      <Topbar title="Dashboard">
         {vizibil('nota_calcul') && (
           <button className="btn btn-primary btn-sm" onClick={() => navigate('/nota-calcul')}>
             <i className="ti ti-calculator" /> Notă de calcul
@@ -182,51 +354,7 @@ export default function Dashboard() {
       </Topbar>
 
       <div className="content">
-        <Alerte navigate={navigate} vizibil={vizibil} isAdmin={isAdmin} />
-        {GRUPURI.map(grup => {
-          const itemiVizibili = grup.itemi.filter(item => arata(item.to))
-          if (itemiVizibili.length === 0) return null
-
-          return (
-            <div key={grup.titlu} style={{ marginBottom: 28 }}>
-              <div style={{
-                fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.6px',
-                color: grup.culoare, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8,
-              }}>
-                <div style={{ width: 4, height: 14, borderRadius: 2, background: grup.culoare }} />
-                {grup.titlu}
-              </div>
-
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-                gap: 12,
-              }}>
-                {itemiVizibili.map(item => (
-                  <button
-                    key={item.to}
-                    onClick={() => navigate(item.to)}
-                    className="dashboard-btn"
-                    style={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10,
-                      padding: '18px 16px', background: 'white', border: '1px solid var(--border)',
-                      borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-                      transition: 'border-color .15s, transform .1s',
-                    }}
-                  >
-                    <div style={{
-                      width: 38, height: 38, borderRadius: 10, background: grup.culoare + '18',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      <i className={`ti ${item.icon}`} style={{ fontSize: 19, color: grup.culoare }} />
-                    </div>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-        })}
+        <Alerte navigate={navigate} vizibil={vizibil} isAdmin={isAdmin} nume={profile?.apelativ || profile?.nume || 'Utilizator'} scurtaturi={scurtaturi} />
       </div>
 
       {/* Butoanele marcate desktopOnly se ascund pe ecrane înguste, consistent cu sidebar-ul */}

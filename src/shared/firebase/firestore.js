@@ -1077,6 +1077,13 @@ export const getEtichetePosibile = async () => {
 export const saveEtichetePosibile = (lista) => setDoc(doc(db, 'config', 'etichete_email'), { lista })
 
 export const marcheazaMesajCitit = (id) => updateDoc(doc(db, 'mesaje_email', id), { citit: true })
+// Mesaje primite necitite de mai mult de `zile` zile (Dashboard). Interogare doar cu egalități, fără index compus.
+export const getNecititeVechi = async (casuteIds, zile = 2) => {
+  const lim = Date.now() / 1000 - zile * 86400
+  const r = await Promise.all((casuteIds || []).map(c => getDocs(query(collection(db, 'mesaje_email'),
+    where('casutaId', '==', c), where('directie', '==', 'in'), where('citit', '==', false), limit(60))).then(_map).catch(() => [])))
+  return r.flat().filter(m => !m.sters && (m.primitLa?.seconds ?? m.primitLa?._seconds ?? 0) < lim)
+}
 // Coș: mesajul rămâne în baza de date (marcat citit, ca să nu mai conteze la insigna din meniu) până la ștergerea definitivă
 export const mutaInCos = (ids) => Promise.all(ids.map(id => updateDoc(doc(db, 'mesaje_email', id), { sters: true, stersLa: serverTimestamp(), citit: true })))
 export const restaureazaDinCos = (ids) => Promise.all(ids.map(id => updateDoc(doc(db, 'mesaje_email', id), { sters: false, stersLa: null })))
