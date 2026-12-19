@@ -512,5 +512,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   table.tabel-carduri td[data-label=""]::before, table.tabel-carduri td[data-gol]::before { content: none; }
   table.tabel-carduri td[data-label=""] { justify-content: flex-end; }
   table.tabel-carduri td[data-gol] { display: block; text-align: center; }
+  table.tabel-carduri td[data-mobil="ascuns"] { display: none; }
   table.tabel-carduri tr:has(> td[data-gol]) { border: 0; padding: 0; background: none; }
 }

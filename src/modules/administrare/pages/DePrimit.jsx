@@ -50,16 +50,16 @@ export default function DePrimit({ locuri, facturi, imobile }) {
           <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
             <b>{g.fz}</b><span style={{ fontSize: 13, color: '#666' }}>{g.l.filter(r => r.stare === 'primita').length} din {g.l.length} primite</span>
           </div>
-          <div style={{ overflowX: 'auto' }}><table>
+          <div style={{ overflowX: 'auto' }}><table className="tabel-carduri">
             <thead><tr><th>Imobil</th><th>Serviciu</th><th>Cod</th><th>Frecvență</th><th>Stare</th><th>Factura</th></tr></thead>
             <tbody>{g.l.sort((a, b) => numeImobil(a.l.imobilId).localeCompare(numeImobil(b.l.imobilId))).map(({ l, fl, stare, facturi: fp }) => (
               <tr key={l.id}>
-                <td>{numeImobil(l.imobilId)}</td>
-                <td>{CATEGORII.find(c => c.k === l.categorie)?.et || '–'}</td>
-                <td style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || l.codClient || '–'}</td>
-                <td>{etFrecventa(frecventaLoc(l, fl))}{!l.frecventa && sugereaza(fl) && <small style={{ color: '#888' }}> · din istoric</small>}</td>
-                <td><span className={`badge ${STARI[stare].cls}`}>{STARI[stare].et}</span></td>
-                <td style={{ fontSize: 12 }}>{fp.length ? fp.map(f => <div key={f.id}>{zi(f.dataEmitere)} · {`${f.serie || ''} ${f.nrFactura || ''}`.trim() || '–'} · <b>{lei(f.totalCuTva)} lei</b></div>) : <span style={{ color: '#888' }}>{fl.length ? `ultima: ${zi(fl[fl.length - 1].dataEmitere)}` : 'fără istoric'}</span>}</td>
+                <td data-label="Imobil">{numeImobil(l.imobilId)}</td>
+                <td data-label="Serviciu">{CATEGORII.find(c => c.k === l.categorie)?.et || '–'}</td>
+                <td data-label="Cod" style={{ fontSize: 12 }}>{l.codLocConsum || l.pod || l.codClient || '–'}</td>
+                <td data-label="Frecvență">{etFrecventa(frecventaLoc(l, fl))}{!l.frecventa && sugereaza(fl) && <small style={{ color: '#888' }}> · din istoric</small>}</td>
+                <td data-label="Stare"><span className={`badge ${STARI[stare].cls}`}>{STARI[stare].et}</span></td>
+                <td data-label="Factura" style={{ fontSize: 12 }}>{fp.length ? fp.map(f => <div key={f.id}>{zi(f.dataEmitere)} · {`${f.serie || ''} ${f.nrFactura || ''}`.trim() || '–'} · <b>{lei(f.totalCuTva)} lei</b></div>) : <span style={{ color: '#888' }}>{fl.length ? `ultima: ${zi(fl[fl.length - 1].dataEmitere)}` : 'fără istoric'}</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>
