@@ -15,7 +15,7 @@ import { confirma } from '../../../shared/components/Confirmare'
 const TIPURI = {
   client_PF: ['Carte de identitate', 'Contract de închiriere', 'Act adițional', 'Procură', 'Dovadă venit', 'Altul'],
   client_PJ: ['Contract de închiriere', 'Act adițional', 'Certificat înregistrare ORC', 'CUI / CIF', 'Statut firmă', 'Hotărâre AGA', 'Împuternicire', 'Altul'],
-  imobil:    ['Contract vânzare-cumpărare', 'Extras carte funciară', 'Extras de informare', 'Autorizație construcție', 'Certificat energetic', 'Releveu / Plan cadastral', 'Asigurare imobil', 'Altul'],
+  imobil:    ['Act de proprietate', 'Contract vânzare-cumpărare', 'Extras carte funciară', 'Extras de informare', 'Autorizație construcție', 'Certificat energetic', 'Releveu / Plan cadastral', 'Asigurare imobil', 'Altul'],
   manager:   ['Carte de identitate', 'Contract de muncă / colaborare', 'Certificat calificare', 'Altul'],
 }
 

@@ -4,7 +4,7 @@ import Taburi from '../../../shared/components/Taburi'
 import Topbar from '../../../shared/components/Topbar'
 import { useToast } from '../../../shared/components/Toast'
 import { useAuth } from '../../../shared/context/AuthContext'
-import { addNotificare, getMetaConversatii, saveMetaConversatie, getComentariiEmail, addComentariuEmail, getDirector, getEtichetePosibile, saveEtichetePosibile, getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
+import { updateImobil, addNotificare, getMetaConversatii, saveMetaConversatie, getComentariiEmail, addComentariuEmail, getDirector, getEtichetePosibile, saveEtichetePosibile, getCasute, getMesajeCasuta, marcheazaMesajCitit, getClienti, mutaInCos, restaureazaDinCos, getDocumente, getDocumenteEntitate, getDocumenteFurnizoriToate, getEntitatiEmitente, getFurnizori, addDocument, addDocumentEntitate, addDocumentFurnizor } from '../../../shared/firebase/firestore'
 import { trimiteMesajCasuta, urlAtasament, fisierBase64, stergeDefinitiv, copiazaInArhiva } from '../../../shared/services/casuteService'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { mentiuniDin } from '../../../shared/utils/mentiuni'
@@ -847,7 +847,7 @@ function PickerArhiva({ onClose, onAdauga, toast }) {
 const TIPURI_DOC = {
   client_PF: ['Carte de identitate', 'Contract de închiriere', 'Act adițional', 'Procură', 'Dovadă venit', 'Altul'],
   client_PJ: ['Contract de închiriere', 'Act adițional', 'Certificat înregistrare ORC', 'CUI / CIF', 'Statut firmă', 'Hotărâre AGA', 'Împuternicire', 'Altul'],
-  imobil: ['Contract vânzare-cumpărare', 'Extras carte funciară', 'Extras de informare', 'Autorizație construcție', 'Certificat energetic', 'Releveu / Plan cadastral', 'Asigurare imobil', 'Altul'],
+  imobil: ['Act de proprietate', 'Contract vânzare-cumpărare', 'Extras carte funciară', 'Extras de informare', 'Autorizație construcție', 'Certificat energetic', 'Releveu / Plan cadastral', 'Asigurare imobil', 'Altul'],
   entitate: ['Act constitutiv', 'Certificat înregistrare', 'Document fiscal', 'Contract', 'Altul'],
   furnizor: ['Contract furnizare', 'Act adițional', 'Ofertă', 'Corespondență', 'Altul'],
 }
@@ -881,6 +881,12 @@ function SalveazaArhiva({ m, index, toast, onClose, onSalvat }) {
     if (!sel) return toast('Alege entitatea.', 'error')
     if (!nume.trim()) return toast('Completează numele documentului.', 'error')
     const tipDoc = tip === 'Altul' ? tipCustom : tip
+    // „Act de proprietate” pe un imobil devine și linkul „Act proprietate” din Imobile și spații
+    const esteAct = cat === 'imobil' && tipDoc === 'Act de proprietate'
+    let seteazaAct = esteAct
+    if (esteAct && imobile.find(i => i.id === ent)?.actUrl) {
+      seteazaAct = await confirma('Imobilul are deja un act de proprietate legat în Imobile și spații. Îl înlocuiești cu acest document? (Documentul se salvează oricum în Arhivă.)', { eticheta: 'Înlocuiește', pericol: false })
+    }
     setSaving(true)
     try {
       const f = await copiazaInArhiva({ mesajId: m.id, index, categorie: cat, entitateId: ent })
@@ -888,7 +894,12 @@ function SalveazaArhiva({ m, index, toast, onClose, onSalvat }) {
       if (cat === 'entitate') await addDocumentEntitate(data)
       else if (cat === 'furnizor') await addDocumentFurnizor(data)
       else await addDocument(cat === 'imobil' ? { ...data, imobilId: ent } : data)
-      toast('Salvat în Arhivă'); onSalvat()
+      let notaAct = ''
+      if (seteazaAct) {
+        try { await updateImobil(ent, { actUrl: f.url }); notaAct = ' · setat ca act de proprietate al imobilului' }
+        catch { notaAct = ' · actul nu a putut fi legat de imobil (nu ai drept de editare pe imobil)' }
+      }
+      toast('Salvat în Arhivă' + notaAct); onSalvat()
     } catch (e) { toast(e.message || mesajEroare(e, 'Salvare în arhivă'), 'error') }
     setSaving(false)
   }
