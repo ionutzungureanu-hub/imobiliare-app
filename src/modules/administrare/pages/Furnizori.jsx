@@ -116,18 +116,18 @@ export default function Furnizori() {
                 {isAdmin && <button className="btn btn-primary" onClick={adaugaUzuali} disabled={saving}><i className="ti ti-list-check" /> Adaugă furnizorii uzuali (PPC, Engie, Nova, Hidroelectrica, E.ON, Digi, Vodafone…)</button>}
               </div>
             ) : (
-              <table>
+              <table className="tabel-carduri">
                 <thead><tr><th>Furnizor</th><th>Servicii</th><th>Imobile</th><th>Locuri</th><th>Luna aceasta</th><th>Ultima factură</th><th>Stare</th></tr></thead>
                 <tbody>
                   {lista.map(f => (
                     <tr key={f.id} style={{ cursor: 'pointer', opacity: f.activ === false ? .55 : 1 }} onClick={() => { setDeschis(f.id); setTab('Date') }}>
-                      <td><b>{f.nume}</b></td>
-                      <td>{(f.categorii || []).map(et).join(', ') || '–'}</td>
-                      <td title={rezumat(f).imobile.join(', ')}>{rezumat(f).imobile.length || '–'}</td>
-                      <td>{rezumat(f).locuri || '–'}</td>
-                      <td>{rezumat(f).asteptate ? `${rezumat(f).primite} din ${rezumat(f).asteptate} primite` : '–'}</td>
-                      <td style={{ fontSize: 12 }}>{rezumat(f).ultima ? zi(rezumat(f).ultima) : '–'}</td>
-                      <td>{f.activ === false ? 'Inactiv' : 'Activ'}</td>
+                      <td data-label="Furnizor"><b>{f.nume}</b></td>
+                      <td data-label="Servicii">{(f.categorii || []).map(et).join(', ') || '–'}</td>
+                      <td data-label="Imobile" data-mobil="ascuns" title={rezumat(f).imobile.join(', ')}>{rezumat(f).imobile.length || '–'}</td>
+                      <td data-label="Locuri" data-mobil="ascuns">{rezumat(f).locuri || '–'}</td>
+                      <td data-label="Luna aceasta">{rezumat(f).asteptate ? `${rezumat(f).primite} din ${rezumat(f).asteptate} primite` : '–'}</td>
+                      <td data-label="Ultima factură" data-mobil="ascuns" style={{ fontSize: 12 }}>{rezumat(f).ultima ? zi(rezumat(f).ultima) : '–'}</td>
+                      <td data-label="Stare">{f.activ === false ? 'Inactiv' : 'Activ'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -162,12 +162,12 @@ export default function Furnizori() {
                 {tab === 'Imobile' && <LocuriConsum incorporat furnizor={furn.nume} locuri={locuri} facturi={facturi} onSchimbat={incarca} />}
                 {tab === 'Acte' && <DocumenteEntitate entityType="furnizor" entityId={furn.id} entityNume={furn.nume} tip="furnizor" poate={isAdmin} />}
                 {tab === 'Facturi primite' && (facturiF.length === 0 ? <span style={{ color: '#666' }}>Nicio factură primită de la acest furnizor.</span> : (
-                  <table>
+                  <table className="tabel-carduri">
                     <thead><tr><th>Emisă</th><th>Nr. factură</th><th>Imobil</th><th style={{ textAlign: 'right' }}>Total (lei)</th><th>Stare</th><th>Plată</th></tr></thead>
                     <tbody>{facturiF.map(f => (
-                      <tr key={f.id}><td>{zi(f.dataEmitere)}</td><td>{`${f.serie || ''} ${f.nrFactura || ''}`.trim() || '–'}</td><td>{f.imobilId ? numeImobil(f.imobilId) : 'Neatribuită'}</td>
-                        <td style={{ textAlign: 'right' }}>{lei(f.totalCuTva)}</td><td>{f.validare?.stare === 'OK' ? 'OK' : 'de verificat'}</td>
-                        <td>{f.plata ? <span className="badge badge-green">Plătită {zi(f.plata.data)}</span> : Number(f.totalCuTva) > 0 ? <span className="badge badge-amber">De plătit</span> : '–'}</td></tr>
+                      <tr key={f.id}><td data-label="Emisă">{zi(f.dataEmitere)}</td><td data-label="Nr. factură">{`${f.serie || ''} ${f.nrFactura || ''}`.trim() || '–'}</td><td data-label="Imobil">{f.imobilId ? numeImobil(f.imobilId) : 'Neatribuită'}</td>
+                        <td data-label="Total (lei)" style={{ textAlign: 'right' }}>{lei(f.totalCuTva)}</td><td data-label="Stare">{f.validare?.stare === 'OK' ? 'OK' : 'de verificat'}</td>
+                        <td data-label="Plată">{f.plata ? <span className="badge badge-green">Plătită {zi(f.plata.data)}</span> : Number(f.totalCuTva) > 0 ? <span className="badge badge-amber">De plătit</span> : '–'}</td></tr>
                     ))}</tbody>
                   </table>
                 ))}
