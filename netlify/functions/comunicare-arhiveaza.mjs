@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
-import { citesteFisier, salveazaInArhiva } from './lib/stocare-facturi.mjs'
+import { citesteFisier, salveazaInArhiva, tipFisier } from './lib/stocare-facturi.mjs'
 
 const MAX = 12_000_000
 const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -42,10 +42,11 @@ export const handler = async (event) => {
   const dest = categorie === 'entitate' ? `documente/entitati/${eid}` : `documente/biblioteca/${categorie}`
   try {
     const { buf, tip } = await citesteFisier(a.bucket, a.path, MAX)
-    const r = await salveazaInArhiva(`${dest}/${Date.now()}_${sigur(a.nume)}`, buf, a.tip || tip, randomUUID)
+    const tipReal = tipFisier(a.nume, buf, a.tip || tip)
+    const r = await salveazaInArhiva(`${dest}/${Date.now()}_${sigur(a.nume)}`, buf, tipReal, randomUUID)
     if (!r) return json(502, { error: 'Nu am putut salva fișierul.' })
     const ext = String(a.nume || '').split('.').pop().toLowerCase()
-    const format = /pdf/.test(a.tip || tip) ? 'pdf' : /^image\//.test(a.tip || tip) ? 'image' : (ext || 'fisier')
+    const format = /pdf/.test(tipReal) ? 'pdf' : /^image\//.test(tipReal) ? 'image' : (ext || 'fisier')
     return json(200, { url: r.url, path: r.path, format, marime: buf.length })
   } catch (e) {
     console.error('comunicare-arhiveaza:', e.message)
