@@ -11,6 +11,7 @@ import {
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { mentiuniDin } from '../../../shared/utils/mentiuni'
 import { confirma } from '../../../shared/components/Confirmare'
+import { SceletLista } from '../../../shared/components/Schelet'
 
 const STARI = { de_facut: 'De făcut', lucru: 'În lucru', gata: 'Gata' }
 const CULOARE = { de_facut: 'badge-blue', lucru: 'badge-amber', gata: 'badge-green' }

@@ -5,6 +5,7 @@ import { getCasute, getUsers, saveCasuta, deleteCasuta, setAccesCasuta, updateUs
 import { semnaturaHtml } from '../../../../netlify/functions/lib/semnatura.mjs'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { confirma } from '../../../shared/components/Confirmare'
+import { SceletLista } from '../../../shared/components/Schelet'
 
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
 const gol = () => ({ adresa: '', nume: '' })

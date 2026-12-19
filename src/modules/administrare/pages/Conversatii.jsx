@@ -9,6 +9,7 @@ import {
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { seMatchFurnizor } from '../services/frecventaFacturi'
+import { SceletLista } from '../../../shared/components/Schelet'
 
 // Comunicare → Clienți / Furnizori: tot ce s-a întâmplat cu un client sau furnizor, într-o singură cronologie
 // (e-mailuri primite și trimise, trimiteri din aplicație, indexuri primite din portal, facturi, note interne).
