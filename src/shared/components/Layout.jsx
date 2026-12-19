@@ -70,7 +70,7 @@ export default function Layout() {
   const nav = moduleMeniu().map(m => ({ key: m.key, to: m.to, icon: m.icon, label: m.label, section: m.section, badge: m.badge }))
   const MOBILE_NAV = bara().map(m => ({ to: m.to, icon: m.icon, label: m.scurt || m.label, badge: m.badge }))
   // Meniu în cascadă: fiecare secțiune se desface și arată paginile ei; secțiunea cu o singură pagină e link direct
-  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-plug-connected', 'Comunicare': 'ti-mail', 'Rapoarte': 'ti-chart-bar', 'Arhivă documente': 'ti-archive', 'Administrare': 'ti-settings' }
+  const ICON_SECTIUNE = { 'Acasă': 'ti-home', 'Imobile': 'ti-building', 'Clienți': 'ti-users', 'Furnizori': 'ti-truck-delivery', 'Firme': 'ti-building-bank', 'Documente și rapoarte': 'ti-books', 'Administrare': 'ti-settings' }
   const sectiuni = []
   nav.forEach(m => {
     let g = sectiuni.find(x => x.nume === m.section)
@@ -113,6 +113,19 @@ export default function Layout() {
             {sectiuni.map(g => {
               const total = g.items.reduce((t, m) => t + nrBadge(m.badge), 0)
               const icon = ICON_SECTIUNE[g.nume] || g.items[0].icon
+              if (g.nume === 'Acasă') { // munca de zi cu zi: link-uri directe, cu insigne vizibile
+                return (
+                  <div key={g.nume}>
+                    {g.items.map(m => (
+                      <NavLink key={m.key} to={m.to} className={() => `nav-item${moduleActiv?.key === m.key ? ' active' : ''}`} onClick={() => setSidebarOpen(false)}>
+                        <i className={`ti ${m.icon}`} />
+                        {m.label}
+                        {nrBadge(m.badge) > 0 && <Badge n={nrBadge(m.badge)} />}
+                      </NavLink>
+                    ))}
+                  </div>
+                )
+              }
               if (g.items.length === 1) {
                 return (
                   <NavLink key={g.nume} to={g.items[0].to}
