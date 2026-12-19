@@ -102,21 +102,21 @@ export default function DePlatit({ facturi, locuri, imobile, contPlata, onSchimb
             <span><b>{lei(g.total)} lei</b> · {g.l.length} {g.l.length === 1 ? 'factură' : 'facturi'}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table>
+            <table className="tabel-carduri">
               <thead><tr><th>Furnizor</th><th>Loc / imobil</th><th>Factură</th><th>{vedere === 'neplatite' ? 'Scadență' : 'Plătită'}</th><th style={{ textAlign: 'right' }}>Total (lei)</th><th>Date plată</th><th /></tr></thead>
               <tbody>{g.l.map(f => (
                 <tr key={f.id}>
-                  <td><b>{f.furnizor || '–'}</b></td>
-                  <td>{f.imobilId ? numeImobil(f.imobilId) : <span className="badge badge-red">Neatribuită</span>}<div style={{ fontSize: 12, color: '#777' }}>{f.locConsum?.adresa || f.locConsum?.cod || f.locConsum?.pod || ''}</div></td>
-                  <td>{[f.serie, f.nrFactura].filter(Boolean).join(' ') || '–'}</td>
-                  <td>{vedere === 'neplatite' ? eticheteScad(f) : <>{zi(f.plata.data)}<div style={{ fontSize: 12, color: '#777' }}>{f.plata.metoda === 'card' ? 'card' : 'transfer'}{f.plata.referinta ? ` · ${f.plata.referinta}` : ''}</div></>}</td>
-                  <td style={{ textAlign: 'right' }}><b>{lei(f.totalCuTva)}</b></td>
-                  <td style={{ fontSize: 12, color: '#555' }}>
+                  <td data-label="Furnizor"><b>{f.furnizor || '–'}</b></td>
+                  <td data-label="Loc / imobil">{f.imobilId ? numeImobil(f.imobilId) : <span className="badge badge-red">Neatribuită</span>}<div style={{ fontSize: 12, color: '#777' }}>{f.locConsum?.adresa || f.locConsum?.cod || f.locConsum?.pod || ''}</div></td>
+                  <td data-label="Factură">{[f.serie, f.nrFactura].filter(Boolean).join(' ') || '–'}</td>
+                  <td data-label={vedere === 'neplatite' ? 'Scadență' : 'Plătită'}>{vedere === 'neplatite' ? eticheteScad(f) : <>{zi(f.plata.data)}<div style={{ fontSize: 12, color: '#777' }}>{f.plata.metoda === 'card' ? 'card' : 'transfer'}{f.plata.referinta ? ` · ${f.plata.referinta}` : ''}</div></>}</td>
+                  <td data-label="Total (lei)" style={{ textAlign: 'right' }}><b>{lei(f.totalCuTva)}</b></td>
+                  <td data-label="Date plată" style={{ fontSize: 12, color: '#555' }}>
                     {f.codClient && <div>Cod client: {f.codClient}</div>}
                     {contPlata(f) && <div>Cont: {contPlata(f)}</div>}
                     {f.plata?.dovada?.url && <a href={f.plata.dovada.url} target="_blank" rel="noreferrer"><i className="ti ti-paperclip" /> Dovadă</a>}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{poate(f) && (vedere === 'neplatite'
+                  <td data-label="" style={{ whiteSpace: 'nowrap' }}>{poate(f) && (vedere === 'neplatite'
                     ? <button className="btn btn-primary btn-sm" onClick={() => deschide(f)}><i className="ti ti-check" /> Plătită</button>
                     : <button className="btn btn-ghost btn-sm" onClick={() => anuleaza(f)}>Anulează</button>)}</td>
                 </tr>

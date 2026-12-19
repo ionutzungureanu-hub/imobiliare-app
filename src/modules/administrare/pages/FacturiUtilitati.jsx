@@ -9,7 +9,7 @@ import {
 } from '../../../shared/firebase/firestore'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { CATEGORII } from './LocuriConsum'
-import { confirma } from '../../../shared/components/Confirmare'
+import { confirma as dialogConfirmare } from '../../../shared/components/Confirmare'
 import { SceletTabel } from '../../../shared/components/Schelet'
 
 const nf = (v, z = 2) => (v === null || v === undefined || v === '' || isNaN(v) ? '–' : Number(v).toLocaleString('ro-RO', { minimumFractionDigits: 0, maximumFractionDigits: z }))
@@ -128,7 +128,7 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
   const confirmaOk = async () => {
     const de = lista.filter((f) => !deVerificat(f) && f.stareConfirmare !== 'confirmata' && f.imobilId)
     if (!de.length) return toast('Nu sunt facturi OK neconfirmate în lista curentă.', 'error')
-    if (!(await confirma(`Confirmi ${de.length} facturi cu validare OK?`))) return
+    if (!(await dialogConfirmare(`Confirmi ${de.length} facturi cu validare OK?`))) return
     try { for (const f of de) await confirmaFactura(f.id); toast(`${de.length} facturi confirmate.`); await incarca() }
     catch (e) { toast(mesajEroare(e, 'Confirmare'), 'error') }
   }
@@ -279,7 +279,7 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
           {incarc ? <SceletTabel randuri={5} coloane={5} /> : lista.length === 0 ? (
             <div className="empty"><i className="ti ti-mail-opened" /><p>Nicio factură pentru filtrele alese.</p></div>
           ) : (
-            <table>
+            <table className="tabel-carduri">
               <thead><tr>
                 <th style={th}>Emisă</th><th style={th}>Furnizor</th><th style={th}>Serviciu</th><th style={th}>Imobil / spațiu</th>
                 <th style={th}>Nr. factură</th><th style={th}>Perioadă</th><th style={th}>Index vechi → nou</th>
@@ -293,27 +293,27 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
                   return (
                     <Fragment key={f.id}>
                       <tr onClick={() => setDeschis(open ? null : f.id)} style={{ cursor: 'pointer', background: ver && !conf ? '#fffaf0' : undefined }}>
-                        <td>{zi(f.dataEmitere)}</td>
-                        <td>{f.furnizor || '–'}</td>
-                        <td><i className={`ti ${categ(f.tipServiciu)?.ic || 'ti-file'}`} /> {categ(f.tipServiciu)?.et || f.tipServiciu || '–'}{esteCorectie(f) && <span className="badge badge-amber" style={{ marginLeft: 6 }}>{f.tipFactura}</span>}</td>
-                        <td>{f.imobilId ? <>{numeImobil(f.imobilId) || '?'}<div style={{ fontSize: 12, color: '#777' }}>{numeSpatiu(f.spatiuId) || 'Întreg imobilul'}</div></> : <span className="badge badge-red">Neatribuită</span>}</td>
-                        <td>{[f.serie, f.nrFactura].filter(Boolean).join(' ') || f.idFactura || '–'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{zi(f.perioadaDe)} – {zi(f.perioadaPana)}</td>
-                        <td>{f.indexVechi != null || f.indexNou != null ? `${nf(f.indexVechi, 0)} → ${nf(f.indexNou, 0)}` : '–'}</td>
-                        <td>{nf(f.consum)} {f.unitateConsum || ''}{f.tipServiciu === 'gaz' && f.consumKwh != null && <div style={{ fontSize: 12, color: '#777' }}>{nf(f.consumKwh)} kWh</div>}</td>
-                        <td>{f.pretFinalCuTva != null ? `${nf(f.pretFinalCuTva, 5)} ${f.unitatePret || ''}` : '–'}</td>
-                        <td style={{ textAlign: 'right' }}><b>{nf(f.totalCuTva)}</b></td>
-                        <td>
+                        <td data-label="Emisă">{zi(f.dataEmitere)}</td>
+                        <td data-label="Furnizor">{f.furnizor || '–'}</td>
+                        <td data-label="Serviciu"><i className={`ti ${categ(f.tipServiciu)?.ic || 'ti-file'}`} /> {categ(f.tipServiciu)?.et || f.tipServiciu || '–'}{esteCorectie(f) && <span className="badge badge-amber" style={{ marginLeft: 6 }}>{f.tipFactura}</span>}</td>
+                        <td data-label="Imobil / spațiu">{f.imobilId ? <>{numeImobil(f.imobilId) || '?'}<div style={{ fontSize: 12, color: '#777' }}>{numeSpatiu(f.spatiuId) || 'Întreg imobilul'}</div></> : <span className="badge badge-red">Neatribuită</span>}</td>
+                        <td data-label="Nr. factură">{[f.serie, f.nrFactura].filter(Boolean).join(' ') || f.idFactura || '–'}</td>
+                        <td data-label="Perioadă" style={{ whiteSpace: 'nowrap' }}>{zi(f.perioadaDe)} – {zi(f.perioadaPana)}</td>
+                        <td data-label="Index vechi → nou" data-mobil="ascuns">{f.indexVechi != null || f.indexNou != null ? `${nf(f.indexVechi, 0)} → ${nf(f.indexNou, 0)}` : '–'}</td>
+                        <td data-label="Consum">{nf(f.consum)} {f.unitateConsum || ''}{f.tipServiciu === 'gaz' && f.consumKwh != null && <div style={{ fontSize: 12, color: '#777' }}>{nf(f.consumKwh)} kWh</div>}</td>
+                        <td data-label="Preț" data-mobil="ascuns">{f.pretFinalCuTva != null ? `${nf(f.pretFinalCuTva, 5)} ${f.unitatePret || ''}` : '–'}</td>
+                        <td data-label="Total (lei)" style={{ textAlign: 'right' }}><b>{nf(f.totalCuTva)}</b></td>
+                        <td data-label="Stare">
                           {conf ? <span className="badge badge-green">Confirmată</span> : ver ? <span className="badge badge-amber" title={(f.validare?.motive || []).join('\n')}>De verificat</span> : <span className="badge badge-blue">OK</span>}
                         </td>
-                        <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                        <td data-label="" style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                           {isAdmin && !f.imobilId && <button className="btn btn-primary btn-sm" onClick={() => setAtribuie({ f, imobilId: '', spatiuId: '', memoreaza: true })}>Atribuie</button>}
                           {f.pdfPath && <button className="btn btn-ghost btn-sm" title="Deschide factura originală (PDF)" onClick={() => deschidePdf(f)}><i className="ti ti-file-type-pdf" /></button>}
                           {!conf && f.imobilId && <button className="btn btn-ghost btn-sm" onClick={() => confirma(f)}><i className="ti ti-check" /> Confirmă</button>}
                         </td>
                       </tr>
                       {open && (
-                        <tr><td colSpan={12} style={{ background: '#f8f9fb', fontSize: 13 }}>
+                        <tr><td data-gol colSpan={12} style={{ background: '#f8f9fb', fontSize: 13 }}>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 8, padding: 6 }}>
                             <div><b>Scadență:</b> {zi(f.scadenta)}</div>
                             <div><b>Loc consum:</b> {f.locConsum?.cod || f.locConsum?.pod || '–'}</div>
