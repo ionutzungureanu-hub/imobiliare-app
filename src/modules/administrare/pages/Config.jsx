@@ -6,6 +6,7 @@ import { useAuth } from '../../../shared/context/AuthContext'
 import { mesajEroare } from '../../../shared/utils/eroare'
 import { getConfig, saveConfig, getImobile, getSpatii, getContoareSpatiu, saveContor, deleteContor, getCitiriContor, migreazaContoare, repairDrafturiContracte, migreazaImobilId } from '../../../shared/firebase/firestore'
 import { FURNIZORI, testeazaConexiunea } from '../../../shared/services/facturareApi'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const emptyConfig = () => ({
   furnizorId:      '',
@@ -213,7 +214,7 @@ export default function Config() {
                             {citiri.length > 0 ? `Istoric (${citiri.length})` : 'Fără citiri'}
                           </button>
                           <button className="remove-btn" onClick={async () => {
-                            if (!confirm(`Ștergi contorul "${c.denumire}" și toate citirile?`)) return
+                            if (!(await confirma(`Ștergi contorul "${c.denumire}" și toate citirile?`))) return
                             await deleteContor(c.id)
                             toast('Contor șters.')
                             loadContoare()

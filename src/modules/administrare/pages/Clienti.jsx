@@ -7,6 +7,7 @@ import Taburi from '../../../shared/components/Taburi'
 import { getClienti, getRegistru, addClient, updateClient, deleteClient, toggleClientActiv, getSpatii, getImobile } from '../../../shared/firebase/firestore'
 import { useToast } from '../../../shared/components/Toast'
 import { whatsappLink } from '../../../shared/utils'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const emptyContact = () => ({ nume: '', functie: '', telefon: '', whatsapp: '', trimiteMesaj: false })
 const emptyEmail   = () => ({ adresa: '', trimiteMail: false })
@@ -144,7 +145,7 @@ export default function Clienti() {
   }
 
   const handleDelete = async (id, nume) => {
-    if (!confirm(`Ștergi definitiv clientul "${nume}"?\nAceastă acțiune nu poate fi anulată.`)) return
+    if (!(await confirma(`Ștergi definitiv clientul "${nume}"?\nAceastă acțiune nu poate fi anulată.`))) return
     await deleteClient(id); toast('Client șters.'); load()
   }
 

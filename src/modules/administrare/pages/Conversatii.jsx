@@ -130,7 +130,7 @@ export default function Conversatii({ tip, incorporat = false, idInitial = null 
         <input value={cauta} onChange={e => setCauta(e.target.value)} placeholder={clienti ? 'Caută client…' : 'Caută furnizor…'} style={{ width: '100%' }} />
       </div>
       <div style={{ maxHeight: mobil ? undefined : 'calc(100vh - 230px)', overflowY: 'auto' }}>
-        {incarc ? <div style={{ padding: 20, color: 'var(--slate)' }}>Se încarcă…</div>
+        {incarc ? <SceletLista />
           : listaVizibila.length === 0 ? <div style={{ padding: 20, color: 'var(--slate)' }}>Niciun rezultat.</div>
           : listaVizibila.map(e => {
             const ult = ultimaActivitate.get(e.id)

@@ -4,6 +4,7 @@ import { useToast } from '../../../shared/components/Toast'
 import { getCasute, getUsers, saveCasuta, deleteCasuta, setAccesCasuta, updateUserProfile } from '../../../shared/firebase/firestore'
 import { semnaturaHtml } from '../../../../netlify/functions/lib/semnatura.mjs'
 import { mesajEroare } from '../../../shared/utils/eroare'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/
 const gol = () => ({ adresa: '', nume: '' })
@@ -64,7 +65,7 @@ export default function AdreseEmail() {
     catch (e) { toast(mesajEroare(e, 'Modificare adresă'), 'error') }
   }
   const sterge = async (c) => {
-    if (!confirm(`Ștergi adresa ${c.adresa} din aplicație? Mesajele salvate rămân în baza de date, dar nu vor mai fi vizibile.`)) return
+    if (!(await confirma(`Ștergi adresa ${c.adresa} din aplicație? Mesajele salvate rămân în baza de date, dar nu vor mai fi vizibile.`))) return
     try { await deleteCasuta(c.id); toast('Adresa a fost ștearsă'); await incarca() }
     catch (e) { toast(mesajEroare(e, 'Ștergere adresă'), 'error') }
   }
@@ -104,7 +105,7 @@ export default function AdreseEmail() {
           <span>După ce adaugi o adresă aici, în <strong>Cloudflare → Email Routing → Routing rules</strong> creează aceeași adresă cu acțiunea <strong>Send to a Worker → rentis-email</strong>.
             Persoanele bifate pot citi mesajele adresei și pot răspunde de pe ea; cele nebifate nu o văd deloc.</span>
         </div>
-        {incarc ? <p style={{ color: 'var(--slate)' }}>Se încarcă…</p> : casute.length === 0 ? (
+        {incarc ? <SceletLista randuri={3} /> : casute.length === 0 ? (
           <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--slate)' }}>
             <i className="ti ti-mail-cog" style={{ fontSize: 34, color: 'var(--gold)' }} />
             <p style={{ margin: '8px 0 14px' }}>Nicio adresă configurată. Începe cu <strong>office@rentis.ro</strong>.</p>

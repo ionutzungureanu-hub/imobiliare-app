@@ -7,6 +7,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { getRegistru, updateRegistruCampuri, getEntitatiEmitente, logAudit } from '../../../shared/firebase/firestore'
 import { rotunjeste, anIndexat } from '../services/facturareUtils'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { confirma } from '../../../shared/components/Confirmare'
 
 // Indexarea anuală a chiriilor: rata se introduce manual când apare; fiecare sumă nouă poate fi corectată
 export default function IndexareAnuala() {
@@ -58,7 +59,7 @@ export default function IndexareAnuala() {
   const aplica = async () => {
     if (!alese.length) { toast('Bifează contractele de indexat.', 'error'); return }
     if (!Number(rata) && alese.some(r => noi[r.id] === undefined || noi[r.id] === '')) { toast('Introdu rata de indexare sau sumele noi.', 'error'); return }
-    if (!confirm(`Aplici indexarea pentru ${alese.length} contracte? Chiriile din registru se modifică și rămân în istoric.`)) return
+    if (!(await confirma(`Aplici indexarea pentru ${alese.length} contracte? Chiriile din registru se modifică și rămân în istoric.`))) return
     setBusy(true)
     try {
       for (const r of alese) {
@@ -72,7 +73,7 @@ export default function IndexareAnuala() {
   }
 
   const faraIndexare = async (r) => {
-    if (!confirm(`Chiria contractului ${r.numar || r.nume} rămâne neschimbată în ${an}?`)) return
+    if (!(await confirma(`Chiria contractului ${r.numar || r.nume} rămâne neschimbată în ${an}?`))) return
     try {
       await updateRegistruCampuri(r.id, { indexatAn: an, istoricChirie: istoric(r, Number(r.chirie), 0) })
       logAudit({ actiune: 'indexare_omisa', tip: 'contract', id: r.id, imobilId: r.imobilId, rezumat: `${r.numar || r.nume}: fără indexare în ${an}` })

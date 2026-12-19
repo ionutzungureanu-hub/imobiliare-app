@@ -4,6 +4,7 @@ import { useToast } from '../../../shared/components/Toast'
 import { getIndexuriPrimite, updateIndexPrimit, deleteIndexPrimit, saveCitire, getSpatii, getImobile } from '../../../shared/firebase/firestore'
 import { fmt } from '../../../shared/utils'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { confirma } from '../../../shared/components/Confirmare'
 
 export default function ValidareIndexuri() {
   const toast = useToast()
@@ -64,7 +65,7 @@ export default function ValidareIndexuri() {
   }
 
   const handleRespinge = async (idx) => {
-    if (!confirm(`Respingi indexul pentru "${idx.tip}"?`)) return
+    if (!(await confirma(`Respingi indexul pentru "${idx.tip}"?`))) return
     await updateIndexPrimit(idx.id, { status: 'respins' })
     toast('Index respins.')
     load()

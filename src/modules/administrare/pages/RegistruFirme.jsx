@@ -9,6 +9,7 @@ import { getEntitatiEmitente, getDocumenteEntitate, addDocumentEntitate, updateD
 import { uploadDocumentFirebase, deleteDocumentFirebase, formatBytes } from '../services/storageService'
 import { SceletTabel } from '../../../shared/components/Schelet'
 import StareGoala from '../../../shared/components/StareGoala'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const TIPURI = ['Act constitutiv', 'Certificat de înregistrare / CUI', 'Certificat constatator', 'Contract bancar', 'Asigurare', 'Autorizație', 'Bilanț / declarații', 'Mandat / procură', 'Altul']
 const AN = new Date().getFullYear()
@@ -88,7 +89,7 @@ export function FirmeDocumente({ incorporat = false }) {
   }
 
   const sterge = async (d) => {
-    if (!confirm(`Ștergi „${d.nume}”?`)) return
+    if (!(await confirma(`Ștergi „${d.nume}”?`))) return
     try { await deleteDocument(d.id); await deleteDocumentFirebase(d.path); toast('Document șters.'); load() }
     catch (e) { toast(mesajEroare(e, 'Ștergerea a eșuat'), 'error') }
   }

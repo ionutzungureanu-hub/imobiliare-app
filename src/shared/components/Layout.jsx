@@ -3,6 +3,7 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { ToastProvider, useToast } from './Toast'
 import GlobalSearch from './GlobalSearch'
+import { ConfirmareHost } from './Confirmare'
 import ErrorBoundary from './ErrorBoundary'
 import { numarIndexuriPrimite, numarMesajeNecitite, numarNotificari, getCasute } from '../firebase/firestore'
 import { useMeniu } from '../context/MeniuContext'
@@ -91,6 +92,7 @@ export default function Layout() {
   return (
     <ToastProvider>
       <Salut />
+      <ConfirmareHost />
       <a href="#continut" className="skip-link">Sari la conținut</a>
       <div className="app">
         <div className={`sidebar-overlay${sidebarOpen ? ' open' : ''}`} onClick={() => setSidebarOpen(false)} />

@@ -1,13 +1,30 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useMeniu } from '../context/MeniuContext'
+import { moduleDinCale } from '../config/moduleCatalog'
 import { getClienti, getImobile, getSpatii, getDrafturiContracte } from '../firebase/firestore'
+
+// Acțiuni rapide afișate când câmpul e gol (apar doar dacă utilizatorul are acces la pagină)
+const ACTIUNI = [
+  { titlu: 'Sarcină nouă', icon: 'ti-checklist', to: '/sarcini?nou=1', cale: '/sarcini' },
+  { titlu: 'Emite factură de chirie', icon: 'ti-receipt', to: '/emite', cale: '/emite' },
+  { titlu: 'Facturi emise și încasări', icon: 'ti-cash', to: '/emise', cale: '/emise' },
+  { titlu: 'E-mail', icon: 'ti-mail', to: '/comunicare', cale: '/comunicare' },
+  { titlu: 'Facturi utilități de plătit', icon: 'ti-truck-delivery', to: '/de-platit', cale: '/facturi-utilitati' },
+  { titlu: 'Registru lunar', icon: 'ti-calendar-month', to: '/fisa-lunii', cale: '/fisa-lunii' },
+  { titlu: 'Contracte', icon: 'ti-file-text', to: '/contracte', cale: '/contracte' },
+]
+const CHEIE_RECENTE = 'pagini_recente'
+const citesteRecente = () => { try { return JSON.parse(localStorage.getItem(CHEIE_RECENTE) || '[]') } catch { return [] } }
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Căutare globală: clienți, imobile, spații, contracte. Datele se încarcă o singură dată, la prima folosire.
 export default function GlobalSearch({ isAdmin, isMobile }) {
   const navigate = useNavigate()
+  const loc = useLocation()
+  const [recente, setRecente] = useState(citesteRecente)
+  const [activ, setActiv] = useState(0)
   const { vizibilCale } = useMeniu()
   const [q, setQ]           = useState('')
   const [open, setOpen]     = useState(false)
@@ -17,6 +34,15 @@ export default function GlobalSearch({ isAdmin, isMobile }) {
   const [err, setErr]       = useState('')
   const inputRef = useRef(null)
   const boxRef   = useRef(null)
+
+  useEffect(() => { // ultimele pagini deschise (doar module cunoscute, fără detalii)
+    const m = moduleDinCale(loc.pathname)
+    if (!m || m.key === 'dashboard') return
+    try {
+      const l = [{ to: m.to, titlu: m.label, icon: m.icon }, ...citesteRecente().filter(x => x.to !== m.to)].slice(0, 5)
+      localStorage.setItem(CHEIE_RECENTE, JSON.stringify(l)); setRecente(l)
+    } catch {}
+  }, [loc.pathname])
 
   const load = async () => {
     if (data || loading) return
@@ -71,6 +97,16 @@ export default function GlobalSearch({ isAdmin, isMobile }) {
     return out.filter(r => vizibilCale(r.to)).slice(0, 30)
   }, [q, data, isMobile, vizibilCale])
 
+  const sugestii = useMemo(() => {
+    if (q.trim().length) return []
+    const out = []
+    ACTIUNI.forEach(a => { if (vizibilCale(a.cale) && (!isMobile || a.cale !== '/contracte')) out.push({ k: 'a' + a.to, grup: 'Acțiuni rapide', icon: a.icon, titlu: a.titlu, sub: '', to: a.to }) })
+    recente.forEach(r => { if (vizibilCale(r.to)) out.push({ k: 'r' + r.to, grup: 'Recente', icon: 'ti-history', titlu: r.titlu, sub: '', to: r.to }) })
+    return out
+  }, [q, recente, isMobile, vizibilCale])
+  const lista = q.trim().length ? rezultate : sugestii
+  useEffect(() => { setActiv(0) }, [q, open])
+
   const go = r => { setOpen(false); setExpand(false); setQ(''); navigate(r.to) }
 
   if (isMobile && !expand) {
@@ -92,27 +128,32 @@ export default function GlobalSearch({ isAdmin, isMobile }) {
         <input ref={inputRef} value={q} placeholder={isMobile ? 'Caută…' : 'Caută client, imobil, contract…  (Ctrl+K)'}
           onChange={e => { setQ(e.target.value); setOpen(true) }}
           onFocus={() => { setOpen(true); load() }}
+          onKeyDown={e => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setActiv(i => Math.min(i + 1, lista.length - 1)) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setActiv(i => Math.max(i - 1, 0)) }
+            else if (e.key === 'Enter' && lista[activ]) { e.preventDefault(); go(lista[activ]) }
+          }}
           style={{ flex: 1, border: 'none', outline: 'none', fontSize: 14, background: 'transparent', minWidth: 0 }} />
         {(q || isMobile) && (
           <button onClick={() => { setQ(''); setExpand(false); setOpen(false) }}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--slate)' }}><i className="ti ti-x" /></button>
         )}
       </div>
-      {open && (q.trim().length >= 1) && (
+      {open && (
         <div style={{ position: isMobile ? 'static' : 'absolute', top: 42, left: 0, right: 0, marginTop: isMobile ? 8 : 0,
           background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.12)',
           maxHeight: isMobile ? '70vh' : 420, overflowY: 'auto', zIndex: 300 }}>
-          {loading && <div style={{ padding: 14, fontSize: 13, color: 'var(--slate)' }}>Se încarcă datele…</div>}
+          {loading && q.trim().length >= 2 && <div style={{ padding: 14, fontSize: 13, color: 'var(--slate)' }}>Se încarcă datele…</div>}
           {err && <div style={{ padding: 14, fontSize: 13, color: '#9B2C2C' }}>{err}</div>}
-          {!loading && !err && q.trim().length < 2 && <div style={{ padding: 14, fontSize: 13, color: 'var(--slate)' }}>Scrie cel puțin 2 caractere.</div>}
+          {!loading && !err && q.trim().length === 1 && <div style={{ padding: 14, fontSize: 13, color: 'var(--slate)' }}>Scrie cel puțin 2 caractere.</div>}
           {!loading && !err && q.trim().length >= 2 && rezultate.length === 0 && <div style={{ padding: 14, fontSize: 13, color: 'var(--slate)' }}>Niciun rezultat.</div>}
-          {rezultate.map(r => {
+          {(q.trim().length === 1 ? [] : lista).map((r, ix) => {
             const arata = r.grup !== lastGrup; lastGrup = r.grup
             return (
               <div key={r.k}>
                 {arata && <div className="nav-section" style={{ paddingTop: 10 }}>{r.grup}</div>}
-                <div onClick={() => go(r)} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 14px', cursor: 'pointer' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#F3F0E8'} onMouseLeave={e => e.currentTarget.style.background = ''}>
+                <div onClick={() => go(r)} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 14px', cursor: 'pointer', background: ix === activ ? '#F3F0E8' : '' }}
+                  onMouseEnter={() => setActiv(ix)}>
                   <i className={`ti ${r.icon}`} style={{ color: 'var(--blue)', fontSize: 18 }} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.titlu}</div>

@@ -9,6 +9,8 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import LocuriConsum, { CATEGORII } from './LocuriConsum'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 import { facturiLoc, stareLuna, lunaCurenta } from '../services/frecventaFacturi'
+import { confirma } from '../../../shared/components/Confirmare'
+import { SceletTabel } from '../../../shared/components/Schelet'
 
 const UZUALI = [
   { nume: 'PPC', categorii: ['energie', 'gaz'], domenii: ['ppcgroup.com', 'ppcenergy.ro'] },
@@ -81,7 +83,7 @@ export default function Furnizori() {
     setSaving(false)
   }
   const sterge = async (f) => {
-    if (!window.confirm(`Ștergi furnizorul „${f.nume}”? Facturile și locurile de consum rămân neschimbate.`)) return
+    if (!(await confirma(`Ștergi furnizorul „${f.nume}”? Facturile și locurile de consum rămân neschimbate.`))) return
     try { await deleteFurnizor(f.id); setDeschis(null); toast('Furnizor șters.'); await incarca() } catch (e) { toast(mesajEroare(e, 'Ștergere'), 'error') }
   }
   const adaugaUzuali = async () => {
@@ -107,7 +109,7 @@ export default function Furnizori() {
       <div className="content">
         {!furn && (
           <div className="card">
-            {incarc ? <div className="empty"><p>Se încarcă…</p></div> : lista.length === 0 ? (
+            {incarc ? <SceletTabel randuri={5} coloane={5} /> : lista.length === 0 ? (
               <div className="empty">
                 <i className="ti ti-plug-connected" />
                 <p>Nu ai adăugat încă niciun furnizor.</p>

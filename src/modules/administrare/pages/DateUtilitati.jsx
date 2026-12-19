@@ -7,6 +7,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { seMatchFurnizor } from '../services/frecventaFacturi'
 import DePrimit from './DePrimit'
 import DePlatit from './DePlatit'
+import { SceletTabel } from '../../../shared/components/Schelet'
 
 // Ecranele de lucru cu facturile primite (secțiunea „Utilități”): ce trebuie primit și ce trebuie plătit.
 // Folosesc aceleași date ca Administrare → Furnizori / Locuri de consum, în limita drepturilor fiecăruia pe imobil.
@@ -29,7 +30,7 @@ export function PaginaDePrimit({ incorporat = false } = {}) {
   return (
     <>
       {!incorporat && <Topbar title="De primit" subtitle="Ce facturi trebuie să primești în fiecare lună și ce lipsește" />}
-      <div className={incorporat ? undefined : 'content'}>{incarc ? <div className="empty"><p>Se încarcă…</p></div> : <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}</div>
+      <div className={incorporat ? undefined : 'content'}>{incarc ? <SceletTabel randuri={5} coloane={5} /> : <DePrimit locuri={locuri} facturi={facturi} imobile={imobile} />}</div>
     </>
   )
 }
@@ -40,7 +41,7 @@ export function PaginaDePlatit({ incorporat = false } = {}) {
     <>
       {!incorporat && <Topbar title="De plătit" subtitle="Facturile neplătite, pe cine plătește, și plățile făcute" />}
       <div className={incorporat ? undefined : 'content'}>
-        {incarc ? <div className="empty"><p>Se încarcă…</p></div>
+        {incarc ? <SceletTabel randuri={5} coloane={5} />
           : <DePlatit facturi={facturi} locuri={locuri} imobile={imobile} onSchimbat={incarca}
               contPlata={(f) => furnizori.find(x => seMatchFurnizor(x.nume, f.furnizor))?.contPlata || ''} />}
       </div>

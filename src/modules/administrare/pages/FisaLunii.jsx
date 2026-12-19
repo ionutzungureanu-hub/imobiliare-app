@@ -11,6 +11,7 @@ import { mesajEroare } from '../../../shared/utils/eroare'
 import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail } from '../services/cartonas'
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas, cantitatePret } from '../services/fisaCalcul'
 import { tipRand, CULORI } from '../services/cartonas'
+import { confirma } from '../../../shared/components/Confirmare'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
@@ -241,8 +242,8 @@ export default function FisaLunii() {
   const stergeRand = (id) => modifica({ randuri: randuri.filter((r) => r.id !== id) })
   const adaugaManual = (denumire) => modifica({ randuri: [...randuri, { id: `m_${Date.now()}`, tip: 'manual', denumire, furnizor: '', suma: '' }] })
   const adaugaAsociatie = () => modifica({ randuri: [...randuri, { id: 'asociatie', tip: 'asociatie', denumire: 'Cheltuieli asociație', furnizor: '', suma: '', nota: '' }] })
-  const schimbaTip = (t) => {
-    if (t === 'PJ' && randuri.some((r) => r.tip === 'asociatie') && !confirm('Firmele nu au cheltuieli de asociație: rândul va fi scos. Continui?')) return
+  const schimbaTip = async (t) => {
+    if (t === 'PJ' && randuri.some((r) => r.tip === 'asociatie') && !(await confirma('Firmele nu au cheltuieli de asociație: rândul va fi scos. Continui?'))) return
     modifica({ tipClient: t, randuri: t === 'PJ' ? randuri.filter((r) => r.tip !== 'asociatie') : randuri })
   }
   const adaugaDinIndexuri = () => {

@@ -11,6 +11,7 @@ import {
 import Registru from './Registru'
 import { docxToHtml, htmlToDocx } from '../services/docxService'
 import { SceletTabel } from '../../../shared/components/Schelet'
+import { confirma } from '../../../shared/components/Confirmare'
 
 export default function Contracte() {
   const toast = useToast()
@@ -74,7 +75,7 @@ export default function Contracte() {
   }
 
   const handleDeleteSerie = async (id, nume) => {
-    if (!confirm(`Ștergi seria "${nume}"?`)) return
+    if (!(await confirma(`Ștergi seria "${nume}"?`))) return
     await deleteSerieContract(id)
     toast('Serie ștearsă.')
     loadAll()
@@ -139,7 +140,7 @@ export default function Contracte() {
   }
 
   const handleDeleteDraft = async (id, titlu) => {
-    if (!confirm(`Ștergi draftul "${titlu}"?`)) return
+    if (!(await confirma(`Ștergi draftul "${titlu}"?`))) return
     if (!id) { toast('Draft fără identificator. Rulează Configurare → Mentenanță → Reparare drafturi.', 'error'); return }
     try {
       await deleteDraftContract(id)
@@ -260,7 +261,7 @@ export default function Contracte() {
                           <i className="ti ti-file-plus" /> Folosește
                         </button>
                         <button className="btn btn-danger btn-sm" onClick={async () => {
-                          if (!confirm(`Ștergi template-ul "${t.nume}"?`)) return
+                          if (!(await confirma(`Ștergi template-ul "${t.nume}"?`))) return
                           await deleteTemplateContract(t.id); toast('Șters.'); loadAll()
                         }}>
                           <i className="ti ti-trash" />
