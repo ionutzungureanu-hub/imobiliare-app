@@ -15,6 +15,7 @@ import {
 import DocumentUpload from '../../../shared/components/DocumentUpload'
 import DocumenteEntitate from '../../../shared/components/DocumenteEntitate'
 import { confirma } from '../../../shared/components/Confirmare'
+import { useMobil } from '../../../shared/hooks/useMobil'
 
 const ROLURI = ['Chiriaș principal', 'Co-chiriaș', 'Garant', 'Reprezentant', 'Asociat', 'Altul']
 
@@ -34,6 +35,8 @@ export default function Spatii() {
   const toast = useToast()
   const { isAdmin, user, canWrite } = useAuth()
 
+  const mobil = useMobil()
+  const [deschise, setDeschise] = useState({}) // telefon: imobilele se deschid la atingere
   const [allImobile, setAllImobile] = useState([])
   const [allSpatii,  setAllSpatii]  = useState([])
   const [clienti,    setClienti]    = useState([])
@@ -241,6 +244,8 @@ export default function Spatii() {
     !(modalClienti?.clienti || []).find(sc => sc.clientId === c.id)
   )
 
+  const esteDeschis = (id) => deschise[id] ?? imobileVizibile.length === 1
+
   return (
     <>
       <Topbar title="Imobile și spații" subtitle="Vedere ierarhică imobile → spații">
@@ -265,9 +270,10 @@ export default function Spatii() {
           const mgrImobil = getUser(im.managerId)
 
           return (
-            <div key={im.id} className="card" style={{ marginBottom: 16 }}>
+            <div key={im.id} className="card" style={{ marginBottom: mobil ? 12 : 16 }}>
               {/* Header imobil */}
-              <div className="card-header" style={{ background: 'var(--blue-light)', borderBottom: '1px solid var(--blue-mid)' }}>
+              <div className="card-header" style={{ background: 'var(--blue-light)', borderBottom: '1px solid var(--blue-mid)', cursor: mobil ? 'pointer' : undefined }}
+                onClick={mobil ? () => setDeschise(d => ({ ...d, [im.id]: !esteDeschis(im.id) })) : undefined}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <i className="ti ti-building" style={{ color: '#fff', fontSize: 18 }} />
@@ -285,8 +291,8 @@ export default function Spatii() {
                     </div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ textAlign: 'right', fontSize: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} onClick={e => e.stopPropagation()}>
+                  <div className="doar-desktop" style={{ textAlign: 'right', fontSize: 12 }}>
                     <div style={{ color: 'var(--slate)' }}>Manager imobil</div>
                     <div style={{ fontWeight: 500, color: 'var(--blue)' }}>
                       {mgrImobil ? (mgrImobil.nume || mgrImobil.email) : <span style={{ color: 'var(--amber)' }}>Neasignat</span>}
@@ -298,9 +304,11 @@ export default function Spatii() {
                       <button className="btn btn-danger btn-sm" onClick={() => handleDeleteImobil(im.id, im.nume)}><i className="ti ti-trash" /></button>
                     </>
                   )}
+                  {mobil && <i className={`ti ti-chevron-${esteDeschis(im.id) ? 'up' : 'down'}`} style={{ fontSize: 18, color: 'var(--slate)' }} onClick={() => setDeschise(d => ({ ...d, [im.id]: !esteDeschis(im.id) }))} />}
                 </div>
               </div>
 
+              {(!mobil || esteDeschis(im.id)) && <>
               <details style={{ borderBottom: '1px solid var(--border)' }}>
                 <summary style={{ padding: '10px 20px', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}><i className="ti ti-folder" /> Documente imobil</summary>
                 <div style={{ padding: '4px 20px 14px' }}>
@@ -315,7 +323,7 @@ export default function Spatii() {
                     Niciun spațiu adăugat.
                   </div>
                 ) : (
-                  <table>
+                  <table className="tabel-carduri">
                     <thead>
                       <tr>
                         <th style={{ paddingLeft: 32 }}>Spațiu</th>
@@ -335,7 +343,7 @@ export default function Spatii() {
 
                         return (
                           <tr key={sp.id}>
-                            <td style={{ paddingLeft: 32 }}>
+                            <td data-label="Spațiu" style={{ paddingLeft: 32 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <i className="ti ti-door" style={{ color: 'var(--slate)', fontSize: 15 }} />
                                 <div>
@@ -344,10 +352,10 @@ export default function Spatii() {
                                 </div>
                               </div>
                             </td>
-                            <td style={{ color: 'var(--slate)', fontSize: 12 }}>{sp.suprafata ? `${sp.suprafata} mp` : '—'}</td>
+                            <td data-label="Suprafață" style={{ color: 'var(--slate)', fontSize: 12 }}>{sp.suprafata ? `${sp.suprafata} mp` : '—'}</td>
 
                             {/* Clienți */}
-                            <td>
+                            <td data-label="Clienți">
                               {spClienti.length === 0 ? (
                                 <span style={{ color: 'var(--slate)', fontSize: 12 }}>Nealocat</span>
                               ) : (
@@ -400,7 +408,7 @@ export default function Spatii() {
                               )}
                             </td>
 
-                            <td style={{ fontSize: 12 }}>
+                            <td data-label="Manager" data-mobil="ascuns" style={{ fontSize: 12 }}>
                               {mgrSp ? (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                                   <span>{mgrSp.nume || mgrSp.email}</span>
@@ -412,13 +420,13 @@ export default function Spatii() {
                               ) : <span style={{ color: 'var(--amber)' }}>Neasignat</span>}
                             </td>
 
-                            <td>
+                            <td data-label="Status">
                               <span className={`badge ${sp.status === 'Ocupat' ? 'badge-green' : sp.status === 'Rezervat' ? 'badge-amber' : 'badge-gray'}`}>
                                 {sp.status || 'Liber'}
                               </span>
                             </td>
 
-                            <td>
+                            <td data-label="">
                               <div style={{ display: 'flex', gap: 4 }}>
                                 <button className="btn btn-ghost btn-sm" onClick={() => openModalClienti(sp)} title="Gestionează clienți">
                                   <i className="ti ti-users" />
@@ -459,6 +467,7 @@ export default function Spatii() {
                   }
                 </div>
               </div>
+              </>}
             </div>
           )
         })}
