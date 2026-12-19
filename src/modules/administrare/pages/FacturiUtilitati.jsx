@@ -39,7 +39,16 @@ const linii = (a) => (a || []).join('\n')
 const dinLinii = (t) => String(t || '').split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)
 const deVerificat = (f) => f.validare?.stare !== 'OK'
 
+const useMobil = () => {
+  const [m, setM] = useState(() => window.innerWidth <= 768)
+  useEffect(() => { const h = () => setM(window.innerWidth <= 768); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h) }, [])
+  return m
+}
+
 export default function FacturiUtilitati({ incorporat = false } = {}) {
+  const mobil = useMobil()
+  const [importDeschis, setImportDeschis] = useState(false)   // telefon: cardul de import e restrâns
+  const [filtreDeschise, setFiltreDeschise] = useState(false) // telefon: filtrele secundare sunt sub buton
   const toast = useToast()
   const { isAdmin } = useAuth()
   const { imobile, spatii } = useImobile()
@@ -191,6 +200,7 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
     } catch (e) { setRulare({ stare: 'eroare', mesaj: e.message }) }
   }
 
+  const nrFiltreActive = [fImobil, fCateg, fDe, fPana].filter(Boolean).length
   const th = { textAlign: 'left', whiteSpace: 'nowrap' }
   const chip = (activ) => ({ cursor: 'pointer', padding: '4px 10px', borderRadius: 14, border: '1px solid #ccc', background: activ ? '#1f3a5f' : '#fff', color: activ ? '#fff' : '#333', fontSize: 13 })
   const categ = (k) => CATEGORII.find((c) => c.k === k)
@@ -201,10 +211,20 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
         <button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button>
       </Topbar>}
       <div className={incorporat ? undefined : 'content'}>
-        {incorporat && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button></div>}
-        {isAdmin && (
+        {incorporat && !mobil && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}><button className="btn btn-ghost btn-sm" onClick={incarca}><i className="ti ti-refresh" /> Reîncarcă</button></div>}
+        {isAdmin && mobil && !importDeschis && (
+          <button className="card" onClick={() => setImportDeschis(true)} style={{ marginBottom: 12, padding: '12px 16px', width: '100%', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', textAlign: 'left', font: 'inherit' }}>
+            <i className="ti ti-mail-down" /> <b style={{ flex: 1 }}>Importă facturi din e-mail</b>
+            {rulare?.stare === 'in_curs' && <span style={{ fontSize: 12, color: '#777' }}>se importă…</span>}
+            <i className="ti ti-chevron-down" />
+          </button>
+        )}
+        {isAdmin && (!mobil || importDeschis) && (
           <div className="card" style={{ marginBottom: 16, padding: 16 }}>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}><i className="ti ti-mail-down" /> Importă facturi din e-mail</div>
+            <div style={{ fontWeight: 600, marginBottom: 8, display: 'flex', alignItems: 'center' }}>
+              <span style={{ flex: 1 }}><i className="ti ti-mail-down" /> Importă facturi din e-mail</span>
+              {mobil && <button className="btn btn-ghost btn-sm" onClick={() => setImportDeschis(false)} aria-label="Restrânge"><i className="ti ti-chevron-up" /></button>}
+            </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
               <select value={preset} onChange={(e) => alegePreset(e.target.value)}>
                 {PRESETURI.map((p) => <option key={p.k} value={p.k}>{p.et}</option>)}
@@ -256,24 +276,40 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-          <span style={chip(!fStare)} onClick={() => setFStare('')}>Toate ({facturi.length})</span>
-          <span style={chip(fStare === 'de_verificat')} onClick={() => setFStare('de_verificat')}>⚠ De verificat ({nrVerificat})</span>
-          <span style={chip(fStare === 'neconfirmate')} onClick={() => setFStare('neconfirmate')}>Neconfirmate ({nrNeconfirmate})</span>
-          {isAdmin && <span style={chip(fStare === 'neatribuite')} onClick={() => setFStare('neatribuite')}>Fără imobil ({nrNeatribuite})</span>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: mobil ? 'nowrap' : 'wrap', overflowX: mobil ? 'auto' : undefined, alignItems: 'center', marginBottom: 12, paddingBottom: mobil ? 2 : 0 }}>
+          <span style={{ ...chip(!fStare), flexShrink: 0 }} onClick={() => setFStare('')}>Toate ({facturi.length})</span>
+          <span style={{ ...chip(fStare === 'de_verificat'), flexShrink: 0 }} onClick={() => setFStare('de_verificat')}>⚠ De verificat ({nrVerificat})</span>
+          <span style={{ ...chip(fStare === 'neconfirmate'), flexShrink: 0 }} onClick={() => setFStare('neconfirmate')}>Neconfirmate ({nrNeconfirmate})</span>
+          {isAdmin && <span style={{ ...chip(fStare === 'neatribuite'), flexShrink: 0 }} onClick={() => setFStare('neatribuite')}>Fără imobil ({nrNeatribuite})</span>}
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-          <select value={fImobil} onChange={(e) => setFImobil(e.target.value)}>
-            <option value="">Toate imobilele</option>
-            {imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
-          </select>
-          <select value={fCateg} onChange={(e) => setFCateg(e.target.value)}>
-            <option value="">Toate serviciile</option>
-            {CATEGORII.map((c) => <option key={c.k} value={c.k}>{c.et}</option>)}
-          </select>
-          <label style={{ fontSize: 13 }}>Emise între <input type="date" value={fDe} onChange={(e) => setFDe(e.target.value)} /> și <input type="date" value={fPana} onChange={(e) => setFPana(e.target.value)} /></label>
-          <button className="btn btn-ghost btn-sm" onClick={confirmaOk}><i className="ti ti-checks" /> Confirmă toate cele OK</button>
-        </div>
+        {mobil && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+            <button className="btn btn-ghost btn-sm" onClick={() => setFiltreDeschise(v => !v)} aria-expanded={filtreDeschise}>
+              <i className="ti ti-filter" /> Filtre{nrFiltreActive > 0 ? ` (${nrFiltreActive})` : ''} <i className={`ti ti-chevron-${filtreDeschise ? 'up' : 'down'}`} />
+            </button>
+            {nrFiltreActive > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { setFImobil(''); setFCateg(''); setFDe(''); setFPana('') }}>Șterge filtrele</button>}
+            <span style={{ flex: 1 }} />
+            <button className="btn btn-ghost btn-sm" onClick={incarca} aria-label="Reîncarcă"><i className="ti ti-refresh" /></button>
+          </div>
+        )}
+        {(!mobil || filtreDeschise) && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12, flexDirection: mobil ? 'column' : 'row', ...(mobil ? { alignItems: 'stretch' } : {}) }}>
+            <select value={fImobil} onChange={(e) => setFImobil(e.target.value)}>
+              <option value="">Toate imobilele</option>
+              {imobile.map((i) => <option key={i.id} value={i.id}>{i.nume}</option>)}
+            </select>
+            <select value={fCateg} onChange={(e) => setFCateg(e.target.value)}>
+              <option value="">Toate serviciile</option>
+              {CATEGORII.map((c) => <option key={c.k} value={c.k}>{c.et}</option>)}
+            </select>
+            <label style={{ fontSize: 13 }}>Emise între <input type="date" value={fDe} onChange={(e) => setFDe(e.target.value)} /> și <input type="date" value={fPana} onChange={(e) => setFPana(e.target.value)} /></label>
+          </div>
+        )}
+        {(!mobil || fStare === 'neconfirmate') && (
+          <div style={{ marginBottom: 12 }}>
+            <button className="btn btn-ghost btn-sm" onClick={confirmaOk}><i className="ti ti-checks" /> Confirmă toate cele OK</button>
+          </div>
+        )}
 
         <div className="card" style={{ overflowX: 'auto' }}>
           {incarc ? <SceletTabel randuri={5} coloane={5} /> : lista.length === 0 ? (
@@ -293,15 +329,15 @@ export default function FacturiUtilitati({ incorporat = false } = {}) {
                   return (
                     <Fragment key={f.id}>
                       <tr onClick={() => setDeschis(open ? null : f.id)} style={{ cursor: 'pointer', background: ver && !conf ? '#fffaf0' : undefined }}>
-                        <td data-label="Emisă">{zi(f.dataEmitere)}</td>
+                        <td data-label="Emisă" data-mobil={open ? undefined : 'ascuns'}>{zi(f.dataEmitere)}</td>
                         <td data-label="Furnizor">{f.furnizor || '–'}</td>
                         <td data-label="Serviciu"><i className={`ti ${categ(f.tipServiciu)?.ic || 'ti-file'}`} /> {categ(f.tipServiciu)?.et || f.tipServiciu || '–'}{esteCorectie(f) && <span className="badge badge-amber" style={{ marginLeft: 6 }}>{f.tipFactura}</span>}</td>
                         <td data-label="Imobil / spațiu">{f.imobilId ? <>{numeImobil(f.imobilId) || '?'}<div style={{ fontSize: 12, color: '#777' }}>{numeSpatiu(f.spatiuId) || 'Întreg imobilul'}</div></> : <span className="badge badge-red">Neatribuită</span>}</td>
-                        <td data-label="Nr. factură">{[f.serie, f.nrFactura].filter(Boolean).join(' ') || f.idFactura || '–'}</td>
-                        <td data-label="Perioadă" style={{ whiteSpace: 'nowrap' }}>{zi(f.perioadaDe)} – {zi(f.perioadaPana)}</td>
-                        <td data-label="Index vechi → nou" data-mobil="ascuns">{f.indexVechi != null || f.indexNou != null ? `${nf(f.indexVechi, 0)} → ${nf(f.indexNou, 0)}` : '–'}</td>
-                        <td data-label="Consum">{nf(f.consum)} {f.unitateConsum || ''}{f.tipServiciu === 'gaz' && f.consumKwh != null && <div style={{ fontSize: 12, color: '#777' }}>{nf(f.consumKwh)} kWh</div>}</td>
-                        <td data-label="Preț" data-mobil="ascuns">{f.pretFinalCuTva != null ? `${nf(f.pretFinalCuTva, 5)} ${f.unitatePret || ''}` : '–'}</td>
+                        <td data-label="Nr. factură" data-mobil={open ? undefined : 'ascuns'}>{[f.serie, f.nrFactura].filter(Boolean).join(' ') || f.idFactura || '–'}</td>
+                        <td data-label="Perioadă" data-mobil={open ? undefined : 'ascuns'} style={{ whiteSpace: 'nowrap' }}>{zi(f.perioadaDe)} – {zi(f.perioadaPana)}</td>
+                        <td data-label="Index vechi → nou" data-mobil={open ? undefined : 'ascuns'}>{f.indexVechi != null || f.indexNou != null ? `${nf(f.indexVechi, 0)} → ${nf(f.indexNou, 0)}` : '–'}</td>
+                        <td data-label="Consum" data-mobil={open ? undefined : 'ascuns'}>{nf(f.consum)} {f.unitateConsum || ''}{f.tipServiciu === 'gaz' && f.consumKwh != null && <div style={{ fontSize: 12, color: '#777' }}>{nf(f.consumKwh)} kWh</div>}</td>
+                        <td data-label="Preț" data-mobil={open ? undefined : 'ascuns'}>{f.pretFinalCuTva != null ? `${nf(f.pretFinalCuTva, 5)} ${f.unitatePret || ''}` : '–'}</td>
                         <td data-label="Total (lei)" style={{ textAlign: 'right' }}><b>{nf(f.totalCuTva)}</b></td>
                         <td data-label="Stare">
                           {conf ? <span className="badge badge-green">Confirmată</span> : ver ? <span className="badge badge-amber" title={(f.validare?.motive || []).join('\n')}>De verificat</span> : <span className="badge badge-blue">OK</span>}

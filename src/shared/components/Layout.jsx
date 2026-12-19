@@ -179,7 +179,7 @@ export default function Layout() {
 
         <div className="main" id="continut" role="main">
           <div className="topbar" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="topbar-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <button className="hamburger" onClick={() => setSidebarOpen(true)}>
                 <i className="ti ti-menu-2" />
               </button>
