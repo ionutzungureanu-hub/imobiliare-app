@@ -220,7 +220,9 @@ export const deleteImobil = async (id) =>
   deleteDoc(doc(db, 'imobile', id))
 
 // ── SPAȚII ─────────────────────────────────────────────────────
-export const getSpatii = async (imobilId = null) => scoped('spatii', [], imobilId)
+// Spațiile vin în ordine naturală după denumire (1, 2, … 10, nu 1, 10, 2), peste tot în aplicație
+export const getSpatii = async (imobilId = null) =>
+  (await scoped('spatii', [], imobilId)).sort((a, b) => String(a.denumire || '').localeCompare(String(b.denumire || ''), 'ro', { numeric: true, sensitivity: 'base' }))
 export const addSpatiu = async (data) =>
   addDoc(collection(db, 'spatii'), stripUndefined({ ...data, creatLa: serverTimestamp() }))
 export const updateSpatiu = async (id, data) =>
