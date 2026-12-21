@@ -63,6 +63,7 @@ const zileLa = (d) => Math.ceil((new Date(d + 'T12:00:00') - new Date(azi() + 'T
 
 // ── Elemente grafice (desenate în pagină, fără imagini sau biblioteci) ──
 const NAVY = '#14213D', AUR = '#B8975A', AUR_DESCHIS = '#D9BF8A'
+const prevLuna = (luna) => { const [y, m] = luna.split('-').map(Number); const d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 const lei = (n) => Number(n || 0).toLocaleString('ro-RO', { maximumFractionDigits: 0 })
 
 // Cheia din logoul Rentis
@@ -81,32 +82,39 @@ function Hero({ nume, nr }) {
   const salut = h < 11 ? 'Bună dimineața' : h < 18 ? 'Bună ziua' : 'Bună seara'
   const fraza = nr == null ? '\u00A0' : nr === 0 ? 'Nimic urgent azi.' : nr === 1 ? 'Ai un lucru de rezolvat azi.' : `Ai ${nr} lucruri de rezolvat azi.`
   return (
-    <div style={{ background: NAVY, borderRadius: 14, padding: '18px 20px 14px', marginBottom: 16 }}>
-      <div style={{ fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: AUR_DESCHIS }}>{data}</div>
+    <div style={{ background: NAVY, borderRadius: 14, padding: '18px 20px 14px', marginBottom: 16, position: 'relative', overflow: 'hidden' }}>
+      <svg width="150" height="86" viewBox="0 0 150 86" aria-hidden="true" style={{ position: 'absolute', right: 0, bottom: 0, opacity: .22, pointerEvents: 'none' }}>
+        <path d="M2 85V50h20v35M28 85V28h22v57M56 85V42h17v57M80 85V12h28v73M114 85V38h18v47M0 85h150" fill="none" stroke={AUR_DESCHIS} strokeWidth="1.5" />
+      </svg>
+      <div style={{ position: 'relative', fontSize: 11, letterSpacing: '.18em', textTransform: 'uppercase', color: AUR_DESCHIS }}>{data}</div>
       <div style={{ fontFamily: 'var(--serif)', fontSize: 30, lineHeight: 1.15, color: '#fff', margin: '6px 0 2px' }}>{salut}, {nume}.</div>
-      <div style={{ fontSize: 14, color: 'rgba(255,255,255,.82)', minHeight: 20 }}>{fraza}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
-        <div style={{ flex: 1, height: 1, background: AUR }} /><Cheie /><div style={{ flex: 1, height: 1, background: AUR }} />
+      <div style={{ position: 'relative', fontSize: 14, color: 'rgba(255,255,255,.82)', minHeight: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
+        {nr > 0 && <span className="dz-puls" aria-hidden="true" />}{fraza}
+      </div>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
+        <div className="dz-linie" style={{ flex: 1, height: 1, background: AUR, transformOrigin: 'right' }} /><Cheie /><div className="dz-linie" style={{ flex: 1, height: 1, background: AUR, transformOrigin: 'left' }} />
       </div>
     </div>
   )
 }
 
 // Cât s-a încasat din ce s-a facturat în luna curentă
-function InelIncasari({ luna, facturat, incasat, to, navigate }) {
+function InelIncasari({ luna, facturat, incasat, prec, to, navigate }) {
   const p = facturat > 0 ? Math.min(100, Math.round(incasat / facturat * 100)) : 0
   const R = 38, C = 2 * Math.PI * R
+  const delta = prec > 0 && facturat > 0 ? Math.round((facturat - prec) / prec * 100) : null
   return (
     <button onClick={() => navigate(to)} className="dashboard-btn card" style={{ display: 'flex', gap: 16, alignItems: 'center', padding: 16, textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer', width: '100%' }}>
       <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`${p}% încasat`} style={{ flexShrink: 0 }}>
         <circle cx="46" cy="46" r={R} fill="none" stroke="var(--border)" strokeWidth="8" />
-        <circle cx="46" cy="46" r={R} fill="none" stroke={AUR} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${C * p / 100} ${C}`} transform="rotate(-90 46 46)" />
+        <circle className="dz-inel" cx="46" cy="46" r={R} fill="none" stroke={AUR} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${C * p / 100} ${C}`} style={{ '--c': C }} transform="rotate(-90 46 46)" />
         <text x="46" y="52" textAnchor="middle" fontSize="19" fontWeight="700" fill="var(--ink)">{facturat > 0 ? `${p}%` : '—'}</text>
       </svg>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 600 }}>Încasat în {numeLuna(luna)}</div>
         <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>{lei(incasat)} lei</div>
         <div style={{ fontSize: 12, color: 'var(--slate)' }}>{facturat > 0 ? `din ${lei(facturat)} lei facturat` : 'nicio factură emisă încă'}</div>
+        {delta != null && <div style={{ fontSize: 12, marginTop: 3, fontWeight: 600, color: delta >= 0 ? 'var(--green)' : 'var(--red)' }}><i className={`ti ${delta >= 0 ? 'ti-trending-up' : 'ti-trending-down'}`} /> facturat {delta >= 0 ? '+' : '−'}{Math.abs(delta)}% față de {numeLuna(prevLuna(luna)).split(' ')[0].toLowerCase()}</div>}
       </div>
     </button>
   )
@@ -121,7 +129,7 @@ function Urmatoarele30({ evenimente, navigate }) {
       <div style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 600, marginBottom: 12 }}>Următoarele 30 de zile</div>
       <div style={{ position: 'relative', height: 22, margin: '0 7px' }}>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 2, background: 'var(--border)' }} />
-        {ev.map((e, i) => <span key={i} title={e.eticheta} style={{ position: 'absolute', left: `${Math.min(e.zile, 30) / 30 * 100}%`, top: 4, width: 14, height: 14, marginLeft: -7, borderRadius: '50%', background: e.culoare, border: '2px solid var(--white, #fff)', boxSizing: 'border-box' }} />)}
+        {ev.map((e, i) => <span key={i} className="dz-pop" title={e.eticheta} style={{ animationDelay: `${500 + i * 120}ms`, position: 'absolute', left: `${Math.min(e.zile, 30) / 30 * 100}%`, top: 4, width: 14, height: 14, marginLeft: -7, borderRadius: '50%', background: e.culoare, border: '2px solid var(--white, #fff)', boxSizing: 'border-box' }} />)}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--slate)', margin: '2px 0 10px' }}><span>azi</span><span>+10</span><span>+20</span><span>+30</span></div>
       {ev.length === 0
@@ -192,11 +200,11 @@ function Alerte({ navigate, vizibil, isAdmin, nume, scurtaturi }) {
     let viu = true
     Promise.allSettled([
       getRegistru('comercial'), getRegistru('rezidential'), getSpatii(), getEntitatiEmitente(), getFacturariLuna(luna),
-      getFacturiUtilitati(), getIndexuriPrimite('asteptare'), getImobile(), getFacturariPeStatus('emis'), getLocuriConsum(),
-    ]).then(([a, b, sp, en, fa, fu, ix, im, ne, lc]) => {
+      getFacturiUtilitati(), getIndexuriPrimite('asteptare'), getImobile(), getFacturariPeStatus('emis'), getLocuriConsum(), getFacturariLuna(prevLuna(luna)),
+    ]).then(([a, b, sp, en, fa, fu, ix, im, ne, lc, fp]) => {
       if (!viu) return
       const v = (x) => x.status === 'fulfilled' ? x.value : null
-      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], lipsa: facturiAsteptate(v(fu) || [], v(lc) || []), utilitati: v(fu) || [], indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [] })
+      setD({ comercial: v(a) || [], rezidential: v(b) || [], spatii: v(sp), entitati: v(en) || [], facturate: v(fa) || [], lipsa: facturiAsteptate(v(fu) || [], v(lc) || []), utilitati: v(fu) || [], indexuri: v(ix), imobile: v(im) || [], neincasate: v(ne) || [], precedenta: v(fp) || [] })
     })
     return () => { viu = false }
   }, [])
@@ -216,24 +224,23 @@ function Alerte({ navigate, vizibil, isAdmin, nume, scurtaturi }) {
   if (!calc) return (
     <div style={{ marginBottom: 28 }}>
       <Hero nume={nume} nr={cache?.nr ?? null} />
-      {cache?.luna === luna && vizibil('facturi') && <div style={{ marginBottom: 16 }}><InelIncasari luna={luna} facturat={cache.facturat} incasat={cache.incasat} to="/facturi?tab=incasari" navigate={navigate} /></div>}
+      {cache?.luna === luna && vizibil('facturi') && <div style={{ marginBottom: 16 }}><InelIncasari luna={luna} facturat={cache.facturat} incasat={cache.incasat} prec={cache.prec} to="/facturi?tab=incasari" navigate={navigate} /></div>}
       <SceletCarduri n={4} />
     </div>
   )
 
-  const Tile = ({ label, val, sub, culoare, to, icon }) => (
-    <button onClick={() => to && navigate(to)} className="dashboard-btn" disabled={!to}
-      style={{ textAlign: 'left', padding: '14px 16px', background: 'white', border: '1px solid var(--border)', borderRadius: 12, cursor: to ? 'pointer' : 'default', fontFamily: 'inherit' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--slate)', fontSize: 12, fontWeight: 600 }}>
-        <i className={`ti ${icon}`} style={{ color: culoare }} /> {label}
-      </div>
-      <div style={{ fontSize: 26, fontWeight: 700, color: culoare || 'var(--ink)', marginTop: 4 }}>{val}</div>
+  const Tile = ({ label, val, sub, culoare, to, icon, i = 0 }) => (
+    <button onClick={() => to && navigate(to)} className="dashboard-btn dz-in dz-tile" disabled={!to}
+      style={{ animationDelay: `${i * 70}ms`, '--acc': culoare || AUR, textAlign: 'left', padding: '14px 16px', cursor: to ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+      <i className={`ti ${icon} dz-tile-ico`} aria-hidden="true" />
+      <div style={{ color: 'var(--slate)', fontSize: 12, fontWeight: 600 }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 700, color: culoare || NAVY, marginTop: 4 }}>{val}</div>
       {sub && <div style={{ fontSize: 12, color: 'var(--slate)' }}>{sub}</div>}
     </button>
   )
 
   const Linie = ({ icon, culoare, children, to }) => (
-    <div onClick={() => to && navigate(to)} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--border)', cursor: to ? 'pointer' : 'default', fontSize: 13 }}>
+    <div className="dz-in" onClick={() => to && navigate(to)} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--border)', cursor: to ? 'pointer' : 'default', fontSize: 13 }}>
       <i className={`ti ${icon}`} style={{ color: culoare, fontSize: 18 }} /> <div style={{ flex: 1 }}>{children}</div>
       {to && <i className="ti ti-chevron-right" style={{ color: 'var(--slate)' }} />}
     </div>
@@ -295,14 +302,15 @@ function Alerte({ navigate, vizibil, isAdmin, nume, scurtaturi }) {
     ;(d.neincasate || []).filter(f => f.dataScadenta && zileLa(f.dataScadenta) >= 0 && zileLa(f.dataScadenta) <= 30).forEach(f => { const z = zileLa(f.dataScadenta); (perZi[z] ||= []).push(f) })
     Object.entries(perZi).forEach(([z, l]) => evenimente.push({ zile: Number(z), eticheta: `${l.length} ${l.length === 1 ? 'chirie de încasat' : 'chirii de încasat'} (${lei(l.reduce((t, f) => t + (Number(f.total) || 0), 0))} lei)`, culoare: '#1D9E75', to: '/facturi?tab=incasari' }))
   }
+  const prec = (d.precedenta || []).filter(f => f.status === 'emis' || f.status === 'incasat').reduce((t, f) => t + (Number(f.total) || 0), 0)
   const arataInel = vizibil('facturi')
 
   return (
     <div style={{ marginBottom: 28 }}>
-      <SalveazaCache cheie={cheieCache} val={{ nr: alerte.length, luna, facturat, incasat }} />
+      <SalveazaCache cheie={cheieCache} val={{ nr: alerte.length, luna, facturat, incasat, prec }} />
       <Hero nume={nume} nr={alerte.length} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, marginBottom: 16 }}>
-        {arataInel && <InelIncasari luna={luna} facturat={facturat} incasat={incasat} to="/facturi?tab=incasari" navigate={navigate} />}
+        {arataInel && <InelIncasari luna={luna} facturat={facturat} incasat={incasat} prec={prec} to="/facturi?tab=incasari" navigate={navigate} />}
         <Urmatoarele30 evenimente={evenimente} navigate={navigate} />
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
@@ -311,10 +319,11 @@ function Alerte({ navigate, vizibil, isAdmin, nume, scurtaturi }) {
       </div>
       <Scurtaturi lista={scurtaturi} navigate={navigate} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
-        <Tile icon="ti-file-text" label="Contracte active" val={calc.active} to="/contracte" culoare="var(--blue)" />
-        {calc.totalSp != null && <Tile icon="ti-building" label="Ocupare spații" val={calc.totalSp ? `${Math.round(calc.ocupate / calc.totalSp * 100)}%` : '—'} sub={`${calc.ocupate} din ${calc.totalSp} ocupate`} to="/spatii" culoare="var(--green)" />}
-        <Tile icon="ti-clock" label="Expiră în 90 de zile" val={exp.length} to="/contracte" culoare={exp30.length ? 'var(--red)' : exp.length ? 'var(--amber)' : 'var(--green)'} />
-        {vizibil('facturi') && <Tile icon="ti-receipt" label={`De emis — ${numeLuna(luna)}`} val={sumar.deEmis} to="/facturi?tab=lunar" culoare="var(--blue)" />}
+        <Tile i={0} icon="ti-file-text" label="Contracte active" val={calc.active} to="/contracte" culoare={NAVY} />
+        {calc.totalSp != null && <Tile i={1} icon="ti-building" label="Ocupare spații" val={calc.totalSp ? `${Math.round(calc.ocupate / calc.totalSp * 100)}%` : '—'} sub={`${calc.ocupate} din ${calc.totalSp} ocupate`} to="/spatii" culoare={NAVY} />}
+        <Tile i={2} icon="ti-clock" label="Expiră în 90 de zile" val={exp.length} to="/contracte" culoare={exp30.length ? 'var(--red)' : exp.length ? 'var(--amber)' : NAVY} />
+        {vizibil('facturi') && <Tile i={3} icon="ti-receipt" label={`De emis — ${numeLuna(luna)}`} val={sumar.deEmis} to="/facturi?tab=lunar" culoare={AUR} />}
+        {vizibil('facturi') && restante.length > 0 && <Tile i={4} icon="ti-cash-off" label="Restanțe" val={`${lei(restante.reduce((t, f) => t + (Number(f.total) || 0), 0))} lei`} sub={`${restante.length} ${restante.length === 1 ? 'factură' : 'facturi'}`} to="/facturi?tab=incasari" culoare="var(--red)" />}
       </div>
       <CandVizibil>
         <GraficeDashboard imobile={d.imobile} spatii={d.spatii} contracte={[...d.comercial, ...d.rezidential]} arataVenituri={vizibil('facturi')} />
