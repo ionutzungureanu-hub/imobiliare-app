@@ -12,6 +12,8 @@ import { dateCartonas, deseneazaPng, mesajCuLinkuri, mesajDoarLinkuri, htmlEmail
 import { detaliiRand, consumPropriu, sumaDinConsumPropriu, liniiDetaliu, setareCartonas, cantitatePret } from '../services/fisaCalcul'
 import { tipRand, CULORI } from '../services/cartonas'
 import { confirma } from '../../../shared/components/Confirmare'
+import RandGlisabil from '../../../shared/components/RandGlisabil'
+import { SceletLista } from '../../../shared/components/Schelet'
 
 const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 const ETICHETE = { energie: 'Energie electrică', gaz: 'Gaz natural', apa: 'Apă', internet: 'Internet', telefonie: 'Telefonie', altul: 'Altă utilitate' }
@@ -126,6 +128,11 @@ export default function FisaLunii() {
   const [anterior, setAnterior] = useState({})  // tip utilitate -> { nou, luna }: indexul nou din ultima fișă trimisă
   const [ocupat, setOcupat] = useState('')
   const [altele, setAltele] = useState(false)
+  const [detalii, setDetalii] = useState(false)
+  const [desch, setDesch] = useState({})        // rânduri deschise (detalii)
+  const [sheetAdd, setSheetAdd] = useState(false)
+  const [sheetMai, setSheetMai] = useState(false)
+  const [editat, setEditat] = useState(false)   // modificări făcute de tine și nesalvate
   const [setari, setSetari] = useState(false)
   const [clienti, setClienti] = useState([])
   const [contoareSp, setContoareSp] = useState([])
@@ -167,7 +174,7 @@ export default function FisaLunii() {
     if (!imobilId || !spatiuId) { setFisa(null); return }
     let anulat = false
     ;(async () => {
-      setIncarc(true); setPdf(null); setCarton(null); setMurdar(false)
+      setIncarc(true); setPdf(null); setCarton(null); setMurdar(false); setEditat(false); setDesch({})
       try {
         const [fact, existenta, fiseSp, ct, ci, reg] = await Promise.all([getFacturiUtilitati(imobilId), getFisa(imobilId, spatiuId, luna), getFiseSpatiu(imobilId, spatiuId).catch(() => []), getContoareSpatiu(spatiuId).catch(() => []), getCitiriSpatiu2(spatiuId).catch(() => []), Promise.all([getRegistru('comercial'), getRegistru('rezidential')]).then((l) => l.flat()).catch(() => [])])
         if (anulat) return
@@ -237,7 +244,7 @@ export default function FisaLunii() {
     return contracteActive.map((r) => r.nume).filter(Boolean).join(', ')
   }, [spatiu, clienti, contracteActive])
   const total = randuri.reduce((s, r) => s + nrDin(r.suma), 0)
-  const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setPdf(null); setCarton(null) }
+  const modifica = (patch) => { setFisa((f) => ({ ...f, ...patch })); setMurdar(true); setEditat(true); setPdf(null); setCarton(null) }
   const setRand = (id, patch) => modifica({ randuri: randuri.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
   const stergeRand = (id) => modifica({ randuri: randuri.filter((r) => r.id !== id) })
   const adaugaManual = (denumire) => modifica({ randuri: [...randuri, { id: `m_${Date.now()}`, tip: 'manual', denumire, furnizor: '', suma: '' }] })
@@ -291,7 +298,7 @@ export default function FisaLunii() {
     const date = { imobilId, spatiuId, luna, randuri, termen: fisa.termen || null, observatii: fisa.observatii || '', total, tipClient, chiriasNume, stare: fisa.stare || 'draft', ...extra }
     if (fisa.trimisaLa && !('trimisaLa' in extra)) date.trimisaLa = fisa.trimisaLa
     await saveFisa(date)
-    setFisa((f) => ({ ...f, ...extra, nou: false })); setMurdar(false)
+    setFisa((f) => ({ ...f, ...extra, nou: false })); setMurdar(false); setEditat(false)
   }
   const apasaSalveaza = async () => {
     setOcupat('salveaza')
@@ -443,32 +450,68 @@ export default function FisaLunii() {
   const card = { background: '#fff', border: '1px solid #e5e5e0', borderRadius: 10, padding: 14, marginBottom: 12 }
   const eticheta = { fontSize: 12, color: '#777', display: 'block', marginBottom: 3 }
   const lipsesc = !fisa?.randuri?.some((r) => r.denumire.startsWith('Energie')) || !fisa?.randuri?.some((r) => r.denumire.startsWith('Gaz'))
+  const sageata = { height: 36, width: 36, padding: 0, flexShrink: 0 }
+
+  // navigare între spații și luni, cu avertisment dacă ai modificări nesalvate
+  const navigheaza = async (fn) => {
+    if (editat && poateScrie && !(await confirma('Ai modificări nesalvate în această fișă. Treci mai departe fără să salvezi?', { eticheta: 'Treci mai departe' }))) return
+    fn()
+  }
+  const idxSp = spatiiImobil.findIndex((s) => s.id === spatiuId)
+  const mutaSpatiu = (n) => { const t = spatiiImobil[idxSp + n]; if (t) navigheaza(() => setSpatiuId(t.id)) }
+  const mutaLuna = (n) => navigheaza(() => { const [a, m] = luna.split('-').map(Number); const d = new Date(a, m - 1 + n, 1); setLuna(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`) })
+  const trimiseNr = spatiiImobil.filter((sp) => fiseLuna.find((x) => x.spatiuId === sp.id)?.stare === 'trimisa').length
+  const inchide = () => { setSheetAdd(false); setSheetMai(false) }
 
   return (
     <>
       <Topbar title="Registru lunar" subtitle="Facturi, indexuri și cheltuieli de asociație: calculezi totalul pe spațiu și lună" />
-      <div className="content" style={{ maxWidth: 760 }}>
-        <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
-          <div style={{ gridColumn: 'span 2' }}><label style={eticheta}>Locație</label>
-            <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} /></div>
-          <div><label style={eticheta}>Luna (în care au sosit facturile)</label>
-            <input type="month" value={luna} onChange={(e) => setLuna(e.target.value || lunaCurenta())} style={{ width: '100%' }} /></div>
-          {spatiuId && fisa && (
-            <div><label style={eticheta}>Client{fisa.tipClient && fisa.tipClient !== tipAuto ? ' (ales manual)' : ''}</label>
-              <select value={tipClient} disabled={!editabil} onChange={(e) => schimbaTip(e.target.value)} style={{ width: '100%' }}>
-                <option value="PF">Persoană fizică</option>
-                <option value="PJ">Firmă</option>
-              </select></div>
+      <div className="content fl" style={{ maxWidth: 760 }}>
+        <div style={{ ...card, padding: 10, marginBottom: 8, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {spatiiImobil.length > 1 && <button className="btn btn-ghost" aria-label="Spațiul anterior" disabled={idxSp <= 0} onClick={() => mutaSpatiu(-1)} style={sageata}><i className="ti ti-chevron-left" /></button>}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <SelectorLocatie imobile={imobile} spatii={spatii} spatiuId={spatiuId} onChange={(i, sp) => { setImobilId(i); setSpatiuId(sp) }} />
+            </div>
+            {spatiiImobil.length > 1 && <button className="btn btn-ghost" aria-label="Spațiul următor" disabled={idxSp < 0 || idxSp >= spatiiImobil.length - 1} onClick={() => mutaSpatiu(1)} style={sageata}><i className="ti ti-chevron-right" /></button>}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button className="btn btn-ghost" aria-label="Luna anterioară" onClick={() => mutaLuna(-1)} style={sageata}><i className="ti ti-chevron-left" /></button>
+            <input type="month" aria-label="Luna în care au sosit facturile" value={luna} onChange={(e) => { const v = e.target.value || lunaCurenta(); navigheaza(() => setLuna(v)) }} style={{ flex: 1, minWidth: 0 }} />
+            <button className="btn btn-ghost" aria-label="Luna următoare" onClick={() => mutaLuna(1)} style={sageata}><i className="ti ti-chevron-right" /></button>
+            {spatiuId && fisa && (
+              <select aria-label="Tip client" value={tipClient} disabled={!editabil} onChange={(e) => schimbaTip(e.target.value)} title={fisa.tipClient && fisa.tipClient !== tipAuto ? 'Ales manual' : ''} style={{ width: 'auto', flexShrink: 0 }}>
+                <option value="PF">PF</option>
+                <option value="PJ">PJ</option>
+              </select>
+            )}
+          </div>
+          {spatiuId && chiriasNume && <div style={{ fontSize: 12, color: '#666' }}>Chiriaș: <strong>{chiriasNume}</strong> · {pj ? 'Firmă' : 'Persoană fizică'}</div>}
+          {imobilId && spatiiImobil.length > 1 && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#666', marginBottom: 5 }}><span>Situația lunii {numeLuna(luna)}</span><span>{trimiseNr} din {spatiiImobil.length} {trimiseNr === 1 ? 'trimis' : 'trimise'}</span></div>
+              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+                {spatiiImobil.map((sp) => {
+                  const fl = fiseLuna.find((x) => x.spatiuId === sp.id)
+                  const gata = fl?.stare === 'trimisa'
+                  const curent = sp.id === spatiuId
+                  return (
+                    <button key={sp.id} onClick={() => sp.id !== spatiuId && navigheaza(() => setSpatiuId(sp.id))} aria-pressed={curent}
+                      title={`${sp.denumire}: ${!fl ? 'necompletat' : gata ? 'trimis' : 'în lucru'}${fl ? ` · ${lei(fl.total)} lei` : ''}`}
+                      style={{ flex: '0 0 auto', minWidth: 36, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '6px 10px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', borderRadius: 8,
+                        border: curent ? '2px solid #14213D' : '1px solid transparent',
+                        background: gata ? '#e8f5e9' : fl ? '#fff4d6' : '#f0f0ec', color: gata ? '#2e7d32' : fl ? '#a15c00' : '#777' }}>
+                      {sp.denumire}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )}
         </div>
 
-        {spatiuId && chiriasNume && (
-          <div style={{ fontSize: 13, color: '#555', margin: '-4px 2px 12px' }}>
-            Chiriaș: <strong>{chiriasNume}</strong> · {pj ? 'Firmă' : 'Persoană fizică'}
-          </div>
-        )}
         {!spatiuId && <div className="empty"><i className="ti ti-checklist" /><p>Alege locația.</p></div>}
-        {spatiuId && incarc && <div className="empty"><p>Se încarcă…</p></div>}
+        {spatiuId && incarc && <SceletLista randuri={4} />}
 
         {spatiuId && !incarc && fisa && (
           <>
@@ -504,30 +547,59 @@ export default function FisaLunii() {
                 setRand(r.id, patch)
               }
               const revino = () => setRand(r.id, { cpVechi: null, cpNou: null, suma: sumaF ?? r.suma })
+              // rândurile din indexuri incomplete se deschid singure, ca să vezi ce lipsește
+              const deschis = desch[r.id] ?? (r.tip === 'citire' && (r.consum == null || r.pret == null))
+              const comuta = () => setDesch((d) => ({ ...d, [r.id]: !deschis }))
+              const subtitlu = [r.furnizor, r.perioada, r.consum != null && r.consum !== '' ? `${r.consum} ${r.unitate || ''}` : ''].filter(Boolean).join(' · ')
+              const chirieFirma = r.tip === 'chirie' && pj
               return (
-                <div key={r.id} style={r.tip === 'chirie' && pj ? cadruFirma : undefined}>
-                {r.tip === 'chirie' && pj && antetFirma}
-                <div style={r.tip === 'chirie' && pj ? { ...card, border: `1px solid ${CULORI.navy}`, borderRadius: 4 } : card}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                <div key={r.id} style={chirieFirma ? cadruFirma : undefined}>
+                {chirieFirma && antetFirma}
+                <div style={{ marginBottom: chirieFirma ? 0 : 8, borderRadius: chirieFirma ? 4 : 10, overflow: 'hidden' }}>
+                <RandGlisabil onSterge={editabil ? () => stergeRand(r.id) : null} eticheta="Scoate rândul">
+                <div style={{ background: '#fff', border: chirieFirma ? `1px solid ${CULORI.navy}` : '1px solid #e5e5e0', borderRadius: chirieFirma ? 4 : 10, padding: '10px 12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button onClick={comuta} aria-expanded={deschis} aria-label={`Detalii ${r.denumire}`} style={{ border: 'none', background: 'none', padding: 0, width: 24, height: 32, cursor: 'pointer', color: '#777', flexShrink: 0 }}>
+                      <i className={`ti ${deschis ? 'ti-chevron-down' : 'ti-chevron-right'}`} />
+                    </button>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {r.tip === 'manual'
                         ? <input value={r.denumire} disabled={!editabil} onChange={(e) => setRand(r.id, { denumire: e.target.value })} style={{ fontWeight: 600, width: '100%' }} placeholder="Serviciu" />
-                        : <div style={{ fontWeight: 600 }}>{r.denumire}</div>}
-                      <div style={{ fontSize: 12, color: '#777', marginTop: 2 }}>
-                        {[r.furnizor, r.perioada, r.consum != null && r.consum !== '' ? `${r.consum} ${r.unitate || ''}` : ''].filter(Boolean).join(' · ')}
-                      </div>
+                        : <div style={{ fontWeight: 600, fontSize: 14, overflowWrap: 'anywhere' }}>{r.denumire}</div>}
+                    </div>
+                    {editabil
+                      ? <input inputMode="decimal" value={r.suma} placeholder="0,00" aria-label={`Sumă ${r.denumire}`} onChange={(e) => setRand(r.id, { suma: e.target.value })} style={{ width: 92, textAlign: 'right', fontSize: 16, fontWeight: 700, flexShrink: 0 }} />
+                      : <div style={{ fontWeight: 700, fontSize: 16 }}>{lei(r.suma)}</div>}
+                    <span style={{ fontSize: 12, color: '#999' }}>lei</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#777', marginTop: 2, paddingLeft: 32, display: 'flex', flexWrap: 'wrap', gap: '0 8px' }}>
+                    {subtitlu && <span>{subtitlu}</span>}
+                    {r.tip === 'factura' && (fara ? <span style={{ color: '#a15c00' }}>⚠ fără PDF salvat</span> : <span style={{ color: '#2e7d32' }}>✓ PDF</span>)}
+                    {f && f.validare?.stare !== 'OK' && <span style={{ color: '#a15c00' }}>⚠ de verificat</span>}
+                    {difera && <span style={{ color: '#a15c00' }}>modificat</span>}
+                    {r.tip === 'citire' && (r.consum == null || r.pret == null) && <span style={{ color: '#a15c00' }}>⚠ incomplet</span>}
+                    {r.tip === 'chirie' && (r.baza != null
+                      ? <span>Chirie {lei(r.baza)} lei{r.tvaProc ? ` + TVA ${r.tvaProc}%` : ''}</span>
+                      : <span style={{ color: '#a15c00' }}>Contractul e în {r.moneda}: introdu suma în lei.</span>)}
+                    {r.tip === 'manual' && (r.pdfPath
+                      ? <span style={{ color: '#2e7d32' }}>✓ PDF atașat ({r.pdfNume || 'fișier'})</span>
+                      : editabil && <label style={{ color: '#1f5fa8', cursor: 'pointer' }}>+ PDF
+                          <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => ataseaza(r, e.target.files?.[0])} /></label>)}
+                  </div>
+                  {deschis && (
+                    <div style={{ paddingLeft: 32, marginTop: 8 }}>
                       {r.tip === 'citire' && (
-                        <div style={{ marginTop: 8 }}>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8 }}>
+                        <div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 8 }}>
                             <div><label style={eticheta}>Index vechi</label>
                               <input inputMode="decimal" disabled={!editabil} value={r.idxV ?? ''} onChange={(e) => editeazaCitire(r, { idxV: e.target.value })} style={{ width: '100%' }} /></div>
                             <div><label style={eticheta}>Index nou{r.citireData ? ` (${zi(r.citireData)})` : ''}</label>
                               <input inputMode="decimal" disabled={!editabil} value={r.idxN ?? ''} onChange={(e) => editeazaCitire(r, { idxN: e.target.value })} style={{ width: '100%' }} /></div>
-                            <div><label style={eticheta}>Preț ({r.tipServiciu === 'gaz' && r.unitPret === 'lei/mc' ? 'lei/mc' : r.tipServiciu === 'gaz' ? 'lei/kWh' : 'lei/kWh'})</label>
+                            <div><label style={eticheta}>Preț ({r.tipServiciu === 'gaz' && r.unitPret === 'lei/mc' ? 'lei/mc' : 'lei/kWh'})</label>
                               <input inputMode="decimal" disabled={!editabil} placeholder="ex. 1,64" value={r.pretTxt ?? (r.pret != null ? String(r.pret).replace('.', ',') : '')} onChange={(e) => seteazaPret(r, e.target.value)} style={{ width: '100%' }} /></div>
                           </div>
                           {r.tipServiciu === 'gaz' && editabil && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8, marginTop: 8 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 8, marginTop: 8 }}>
                               <div><label style={eticheta}>Prețul e în</label>
                                 <select value={r.unitPret === 'lei/mc' ? 'lei/mc' : 'lei/kWh'} onChange={(e) => editeazaCitire(r, { unitPret: e.target.value })} style={{ width: '100%' }}>
                                   <option value="lei/kWh">lei/kWh (cu PCS)</option><option value="lei/mc">lei/mc</option></select></div>
@@ -555,181 +627,154 @@ export default function FisaLunii() {
                           </div>
                         </div>
                       )}
-                      {r.tip === 'chirie' && (
-                        <div style={{ fontSize: 12, color: r.baza != null ? '#777' : '#a15c00', marginTop: 4 }}>
-                          {r.baza != null
-                            ? `Chirie ${lei(r.baza)} lei${r.tvaProc ? ` + TVA ${r.tvaProc}%` : ''}`
-                            : `Contractul e în ${r.moneda}: introdu suma în lei.`}
-                        </div>
-                      )}
                       {r.tip === 'asociatie' && (
                         <input value={r.nota || ''} disabled={!editabil} onChange={(e) => setRand(r.id, { nota: e.target.value })}
-                          placeholder="Notă (doar pentru evidență), ex. apă caldă, rece, gunoi" style={{ width: '100%', fontSize: 12, marginTop: 4 }} />
+                          placeholder="Notă (doar pentru evidență), ex. apă caldă, rece, gunoi" style={{ width: '100%', fontSize: 13 }} />
                       )}
-                      <div style={{ fontSize: 12, marginTop: 4 }}>
-                        {r.tip === 'factura' && (fara ? <span style={{ color: '#a15c00' }}>⚠ fără PDF salvat (importată înainte de salvarea PDF-urilor)</span> : <span style={{ color: '#2e7d32' }}>✓ PDF din e-mail</span>)}
-                        {f && f.validare?.stare !== 'OK' && <span style={{ color: '#a15c00', marginLeft: 8 }}>⚠ de verificat</span>}
-                        {r.tip === 'manual' && (r.pdfPath
-                          ? <span style={{ color: '#2e7d32' }}>✓ PDF atașat ({r.pdfNume || 'fișier'})</span>
-                          : editabil && <label style={{ color: '#1f5fa8', cursor: 'pointer' }}>+ atașează PDF (opțional)
-                              <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => ataseaza(r, e.target.files?.[0])} /></label>)}
-                      </div>
+                      {r.tip === 'factura' && dinFact.length > 0 && <div style={{ fontSize: 12, color: '#666' }}>Din factură: {dinFact.join(' · ')}</div>}
+                      {r.tip === 'factura' && !areConsum && ['internet', 'telefonie'].includes(det.tip) && <div style={{ fontSize: 12, color: '#777', marginTop: 6 }}>Sumă fixă: o poți modifica în câmpul de sus.</div>}
+                      {areConsum && (
+                        <details open={cp.nou != null} style={{ marginTop: 8 }}>
+                          <summary style={{ fontSize: 13, cursor: 'pointer', color: '#1f5fa8' }}>Consum propriu (indexurile subcontorului){cp.consum != null ? ` · ${fn(cp.consum, 3)} ${det.unitate || ''}` : ''}</summary>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 8, marginTop: 8 }}>
+                            <div><label style={eticheta}>Index vechi{r.cpVechi == null && vechiImpl != null ? ` (din fișa trimisă ${numeLuna(anterior[det.tip].luna)})` : ''}</label>
+                              <input inputMode="decimal" disabled={!editabil} value={r.cpVechi ?? vechiImpl ?? ''} onChange={(e) => editeazaCp('cpVechi', e.target.value)} style={{ width: '100%' }} /></div>
+                            <div><label style={eticheta}>Index nou</label>
+                              <input inputMode="decimal" disabled={!editabil} value={r.cpNou ?? ''} onChange={(e) => editeazaCp('cpNou', e.target.value)} style={{ width: '100%' }} /></div>
+                          </div>
+                          {cp.vechi != null && cp.nou != null && cp.nou < cp.vechi && <div style={{ fontSize: 12, color: '#9b2c2c', marginTop: 6 }}>Indexul nou e mai mic decât cel vechi.</div>}
+                          {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) == null && <div style={{ fontSize: 12, color: '#a15c00', marginTop: 6 }}>Factura nu are preț unitar{det.unitPret === 'lei/kWh' && det.unitate === 'mc' ? ' sau PCS' : ''}: introdu suma manual.</div>}
+                          {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) != null && <div style={{ fontSize: 12, color: '#2e7d32', marginTop: 6 }}>Suma calculată: {fn(cp.consum, 3)} {det.unitate} × {fn(det.pret)} {det.unitPret} = {lei(sumaDinConsumPropriu(r, det, vechiImpl))} lei</div>}
+                        </details>
+                      )}
+                      {editabil && (
+                        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10 }}>
+                          {r.tip === 'factura' && (difera || r.cpNou != null) && <button className="btn btn-ghost btn-sm" onClick={revino}>Revino la factură</button>}
+                          <button className="btn btn-ghost btn-sm" style={{ color: '#9b2c2c' }} onClick={() => stergeRand(r.id)}><i className="ti ti-x" /> Scoate rândul</button>
+                        </div>
+                      )}
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      {editabil
-                        ? <input inputMode="decimal" value={r.suma} placeholder="0,00" onChange={(e) => setRand(r.id, { suma: e.target.value })} style={{ width: 100, textAlign: 'right', fontSize: 16, fontWeight: 700 }} />
-                        : <div style={{ fontWeight: 700, fontSize: 16 }}>{lei(r.suma)}</div>}
-                      <div style={{ fontSize: 11, color: '#999' }}>lei</div>
-                      {difera && <div style={{ fontSize: 11, color: '#a15c00' }}>modificat</div>}
-                      {editabil && r.tip === 'factura' && (difera || r.cpNou != null) && <button className="btn btn-ghost btn-sm" style={{ marginTop: 2, fontSize: 11 }} onClick={revino}>Revino la factură</button>}
-                      {editabil && <button className="btn btn-ghost btn-sm" style={{ marginTop: 4 }} onClick={() => stergeRand(r.id)} title="Scoate rândul"><i className="ti ti-x" /></button>}
-                    </div>
-                  </div>
-                  {r.tip === 'factura' && dinFact.length > 0 && <div style={{ fontSize: 12, color: '#666', marginTop: 8, paddingTop: 6, borderTop: '1px dashed #eee' }}>Din factură: {dinFact.join(' · ')}</div>}
-                  {r.tip === 'factura' && !areConsum && ['internet', 'telefonie'].includes(det.tip) && <div style={{ fontSize: 12, color: '#777', marginTop: 6 }}>Sumă fixă: o poți modifica în câmpul din dreapta.</div>}
-                  {areConsum && (
-                    <details open={cp.nou != null} style={{ marginTop: 8 }}>
-                      <summary style={{ fontSize: 13, cursor: 'pointer', color: '#1f5fa8' }}>Consum propriu (indexurile subcontorului){cp.consum != null ? ` · ${fn(cp.consum, 3)} ${det.unitate || ''}` : ''}</summary>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, marginTop: 8 }}>
-                        <div><label style={eticheta}>Index vechi{r.cpVechi == null && vechiImpl != null ? ` (din fișa trimisă ${numeLuna(anterior[det.tip].luna)})` : ''}</label>
-                          <input inputMode="decimal" disabled={!editabil} value={r.cpVechi ?? vechiImpl ?? ''} onChange={(e) => editeazaCp('cpVechi', e.target.value)} style={{ width: '100%' }} /></div>
-                        <div><label style={eticheta}>Index nou</label>
-                          <input inputMode="decimal" disabled={!editabil} value={r.cpNou ?? ''} onChange={(e) => editeazaCp('cpNou', e.target.value)} style={{ width: '100%' }} /></div>
-                      </div>
-                      {cp.vechi != null && cp.nou != null && cp.nou < cp.vechi && <div style={{ fontSize: 12, color: '#9b2c2c', marginTop: 6 }}>Indexul nou e mai mic decât cel vechi.</div>}
-                      {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) == null && <div style={{ fontSize: 12, color: '#a15c00', marginTop: 6 }}>Factura nu are preț unitar{det.unitPret === 'lei/kWh' && det.unitate === 'mc' ? ' sau PCS' : ''}: introdu suma manual.</div>}
-                      {cp.consum != null && sumaDinConsumPropriu(r, det, vechiImpl) != null && <div style={{ fontSize: 12, color: '#2e7d32', marginTop: 6 }}>Suma calculată: {fn(cp.consum, 3)} {det.unitate} × {fn(det.pret)} {det.unitPret} = {lei(sumaDinConsumPropriu(r, det, vechiImpl))} lei</div>}
-                    </details>
                   )}
                 </div>
-                {r.tip === 'chirie' && pj && liniiRefacturare}
+                </RandGlisabil>
+                </div>
+                {chirieFirma && liniiRefacturare}
                 </div>
               )
             })}
             {!randuri.some((r) => r.tip === 'chirie') && blocFirma}
-            {randuri.length === 0 && <div style={{ ...card, color: '#777' }}>Nicio factură adăugată încă. Adaugă rânduri mai jos.</div>}
-            {fisa.nou && lipsesc && <div style={{ fontSize: 13, color: '#a15c00', marginBottom: 10 }}>⏳ Nu a sosit încă factura de {!randuri.some((r) => r.denumire.startsWith('Energie')) ? 'energie' : ''}{!randuri.some((r) => r.denumire.startsWith('Energie')) && !randuri.some((r) => r.denumire.startsWith('Gaz')) ? ' și ' : ''}{!randuri.some((r) => r.denumire.startsWith('Gaz')) ? 'gaz' : ''} pentru această lună. Poți adăuga una veche mai jos sau trimite oricum.</div>}
+            {randuri.length === 0 && <div style={{ ...card, color: '#777' }}>Nicio factură adăugată încă. Adaugă rânduri cu butonul de mai jos.</div>}
+            {fisa.nou && lipsesc && <div style={{ fontSize: 13, color: '#a15c00', marginBottom: 10 }}>⏳ Nu a sosit încă factura de {!randuri.some((r) => r.denumire.startsWith('Energie')) ? 'energie' : ''}{!randuri.some((r) => r.denumire.startsWith('Energie')) && !randuri.some((r) => r.denumire.startsWith('Gaz')) ? ' și ' : ''}{!randuri.some((r) => r.denumire.startsWith('Gaz')) ? 'gaz' : ''} pentru această lună. Poți adăuga una veche din „Adaugă” sau trimite oricum.</div>}
 
-            {editabil && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-                {contracteActive.filter((c) => !randuri.some((r) => r.contractId === c.id)).map((c) => (
-                  <button key={c.id} className="btn btn-ghost btn-sm" onClick={() => adaugaChirie(c)}>+ Chirie{contracteActive.length > 1 ? ` (${c.numar || c.nume})` : ''}</button>
-                ))}
-                <button className="btn btn-ghost btn-sm" onClick={adaugaDinIndexuri}>+ Din indexuri validate</button>
-                {!pj && !randuri.some((r) => r.tip === 'asociatie') && <button className="btn btn-ghost btn-sm" onClick={adaugaAsociatie}>+ Cheltuieli asociație</button>}
-                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Internet')}>+ Internet</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Apă (administrator bloc)')}>+ Apă</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => adaugaManual('Altele')}>+ Alt cost</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setAltele((v) => !v)}>Alte facturi din e-mail {altele ? '▲' : '▼'}</button>
-              </div>
-            )}
-            {editabil && altele && (
-              <div style={{ ...card, padding: 10 }}>
-                {candidate.filter((f) => !dejaInFisa(f)).slice(0, 12).map((f) => (
-                  <div key={f.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid #eee', fontSize: 13 }}>
-                    <span>{zi(f.dataEmitere)} · {ETICHETE[f.tipServiciu] || 'Utilitate'} · {f.furnizor}{esteCorectie(f) ? ` (${f.tipFactura})` : ''} · {lei(f.totalCuTva)} lei</span>
-                    <button className="btn btn-ghost btn-sm" onClick={() => adaugaFactura(f)}>Adaugă</button>
-                  </div>
-                ))}
-                {candidate.filter((f) => !dejaInFisa(f)).length === 0 && <div style={{ color: '#777', fontSize: 13 }}>Nicio altă factură pentru acest spațiu.</div>}
-              </div>
-            )}
-
-            <div style={{ ...card, background: '#f5f7fb' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <span style={{ fontWeight: 700 }}>TOTAL DE PLATĂ</span>
-                <span style={{ fontWeight: 800, fontSize: 22 }}>{lei(total)} lei</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10, marginTop: 10 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+              {editabil && <button className="btn btn-ghost" style={{ flex: 1, height: 40 }} onClick={() => setSheetAdd(true)}><i className="ti ti-plus" /> Adaugă</button>}
+              <button className="btn btn-ghost" style={{ flex: 2, minWidth: 0, height: 40, color: '#666' }} aria-expanded={detalii} onClick={() => setDetalii((v) => !v)}>Termen {zi(fisa.termen) || '—'} · Detalii <i className={`ti ${detalii ? 'ti-chevron-up' : 'ti-chevron-down'}`} /></button>
+            </div>
+            {detalii && (
+              <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
                 <div><label style={eticheta}>Termen de plată</label>
                   <input type="date" value={fisa.termen || ''} disabled={!editabil} onChange={(e) => modifica({ termen: e.target.value })} style={{ width: '100%' }} /></div>
                 <div><label style={eticheta}>Observații în PDF (opțional)</label>
                   <input value={fisa.observatii || ''} disabled={!editabil} onChange={(e) => modifica({ observatii: e.target.value })} placeholder="ex. contul pentru plată" style={{ width: '100%' }} /></div>
               </div>
-            </div>
-
-            {poateScrie && pj && (
-              <div style={card}>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>Firmă: doar calcul</div>
-                <div style={{ fontSize: 12, color: '#777', marginBottom: 10 }}>Nu se trimite cartonaș sau PDF. Calculul rămâne în registru, pentru emiterea facturii.</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn btn-ghost" disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
-                  {!trimisa && <button className="btn btn-primary" style={{ background: '#2e7d32' }} disabled={!!ocupat || !randuri.length} onClick={amTrimis}>✓ Marchează finalizată</button>}
-                </div>
-              </div>
             )}
-            {poateScrie && !pj && (
+
+            {poateScrie && !pj && carton && (
               <div style={card}>
-                <div style={{ fontWeight: 600, marginBottom: 8 }}>Trimite chiriașilor</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn btn-ghost" disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
-                  <button className="btn btn-primary" disabled={!!ocupat || !randuri.length} onClick={pregateste}>
-                    {ocupat === 'pdf' ? 'Se pregătește…' : pdf ? '1 · Pregătește din nou PDF-ul' : '1 · Pregătește PDF-ul'}
-                  </button>
-                </div>
-                {pdf && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: 13, color: '#2e7d32', marginBottom: 6 }}>✓ PDF gata ({Math.round(pdf.file.size / 1024)} KB): calculul + copiile facturilor.</div>
-                    {pdf.avertismente && <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 8 }}>⚠ {pdf.avertismente}</div>}
-                    <div style={{ fontSize: 13, background: '#f8f9fb', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', marginBottom: 10 }}>{mesaj}</div>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button className="btn btn-primary" onClick={trimiteWhatsApp}><i className="ti ti-brand-whatsapp" /> 2 · Trimite pe WhatsApp</button>
-                      <button className="btn btn-ghost" onClick={copiaza}>Copiază mesajul</button>
-                      <a className="btn btn-ghost" href={pdf.url} target="_blank" rel="noreferrer">Vezi PDF</a>
-                      <button className="btn btn-ghost" onClick={descarca}>Descarcă PDF</button>
-                    </div>
-                    {!trimisa && <button className="btn btn-primary" style={{ marginTop: 12, background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
-                  </div>
-                )}
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #eee' }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Cartonaș cu linkuri către facturi</div>
-                  <div style={{ fontSize: 12, color: '#777', marginBottom: 8 }}>Imagine pentru WhatsApp + mesaj cu linkuri care se deschid fără cont + e-mail.</div>
-                  <button className="btn btn-primary" disabled={!!ocupat || !randuri.length} onClick={pregatesteCarton}>
-                    {ocupat === 'carton' ? 'Se pregătește…' : carton ? 'Pregătește din nou cartonașul' : 'Pregătește cartonașul'}
-                  </button>
-                  {carton && (
-                    <div style={{ marginTop: 12 }}>
-                      {carton.fara.length > 0 && <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 8 }}>⚠ Fără link (nu au PDF salvat): {carton.fara.join(', ')}</div>}
-                      <img src={carton.url} alt="Cartonaș" style={{ width: '100%', maxWidth: 360, border: '1px solid #e5e5e0', borderRadius: 8, display: 'block', marginBottom: 10 }} />
-                      <div style={{ fontSize: 13, background: '#f8f9fb', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', marginBottom: 10, wordBreak: 'break-all' }}>{carton.mesajWa || 'La WhatsApp pleacă doar imaginea (niciun rând nu are link către factură).'}</div>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button className="btn btn-primary" onClick={trimiteCarton}><i className="ti ti-brand-whatsapp" /> Trimite pe WhatsApp</button>
-                        <button className="btn btn-ghost" onClick={copiazaCarton}>Copiază mesajul complet (e-mail)</button>
-                        <button className="btn btn-ghost" onClick={descarcaCarton}>Descarcă imaginea</button>
-                        <button className="btn btn-ghost" onClick={copiazaEmail}>Copiază e-mail</button>
-                        <button className="btn btn-ghost" onClick={descarcaHtml}>Descarcă HTML</button>
-                      </div>
-                      {!trimisa && <button className="btn btn-primary" style={{ marginTop: 12, background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
-                    </div>
-                  )}
-                </div>
+                <div style={{ fontWeight: 600, marginBottom: 6 }}>Cartonaș gata</div>
+                {carton.fara.length > 0 && <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 8 }}>⚠ Fără link (nu au PDF salvat): {carton.fara.join(', ')}</div>}
+                <img src={carton.url} alt="Cartonaș" style={{ width: '100%', maxWidth: 300, border: '1px solid #e5e5e0', borderRadius: 8, display: 'block', marginBottom: 10 }} />
+                <div style={{ fontSize: 13, background: '#f8f9fb', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', marginBottom: 10, wordBreak: 'break-all' }}>{carton.mesajWa || 'La WhatsApp pleacă doar imaginea (nicio factură nu are link).'}</div>
+                {!trimisa && <button className="btn btn-primary" style={{ background: '#2e7d32' }} disabled={!!ocupat} onClick={amTrimis}>✓ Am trimis</button>}
               </div>
             )}
           </>
         )}
 
-        {imobilId && fiseLuna.length > 0 && (
-          <div style={{ ...card, marginTop: 8 }}>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>Situația lunii {numeLuna(luna)}{imobil ? ` · ${imobil.nume || imobil.denumire || ''}` : ''}</div>
-            <table style={{ width: '100%', fontSize: 13 }}>
-              <thead><tr><th style={{ textAlign: 'left' }}>Spațiu</th><th style={{ textAlign: 'left' }}>Client</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'left', paddingLeft: 12 }}>Stare</th></tr></thead>
-              <tbody>
-                {spatiiImobil.map((sp) => {
-                  const fl = fiseLuna.find((x) => x.spatiuId === sp.id)
-                  const t = fl?.tipClient || tipAutoSpatiu(sp)
-                  return (
-                    <tr key={sp.id} style={{ cursor: 'pointer' }} onClick={() => setSpatiuId(sp.id)}>
-                      <td>{sp.denumire}</td>
-                      <td>{t === 'PJ' ? 'Firmă' : 'Persoană fizică'}</td>
-                      <td style={{ textAlign: 'right' }}>{fl ? `${lei(fl.total)} lei` : '—'}</td>
-                      <td style={{ paddingLeft: 12, color: fl?.stare === 'trimisa' ? '#2e7d32' : '#a15c00' }}>
-                        {!fl ? 'Necompletat' : fl.stare === 'trimisa' ? (t === 'PJ' ? 'Finalizată' : 'Trimisă') : 'În lucru'}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+        {spatiuId && !incarc && fisa && (
+          <div className="fl-bara">
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: poateScrie ? 8 : 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#666', letterSpacing: '.04em' }}>TOTAL DE PLATĂ</span>
+              <span style={{ fontWeight: 800, fontSize: 22 }}>{lei(total)} lei</span>
+            </div>
+            {poateScrie && pj && (
+              <>
+                <div style={{ fontSize: 12, color: '#777', marginBottom: 6 }}>Firmă: doar calcul, nu se trimite cartonaș sau PDF.</div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn-ghost" style={{ flex: 1, height: 42 }} disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
+                  {!trimisa && <button className="btn btn-primary" style={{ flex: 2, height: 42, background: '#2e7d32' }} disabled={!!ocupat || !randuri.length} onClick={amTrimis}>✓ Marchează finalizată</button>}
+                </div>
+              </>
+            )}
+            {poateScrie && !pj && (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-ghost" style={{ flex: 1, height: 42 }} disabled={!!ocupat || !murdar} onClick={apasaSalveaza}>Salvează</button>
+                {carton
+                  ? <button className="btn btn-primary" style={{ flex: 2, height: 42 }} onClick={trimiteCarton}><i className="ti ti-brand-whatsapp" /> Trimite pe WhatsApp</button>
+                  : <button className="btn btn-primary" style={{ flex: 2, height: 42 }} disabled={!!ocupat || !randuri.length} onClick={pregatesteCarton}>{ocupat === 'carton' ? 'Se pregătește…' : 'Pregătește cartonașul'}</button>}
+                <button className="btn btn-ghost" aria-label="Mai multe" style={{ height: 42, width: 42, padding: 0 }} onClick={() => setSheetMai(true)}><i className="ti ti-dots" /></button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {sheetAdd && editabil && (
+          <div className="modal-overlay" onClick={inchide}>
+            <div className="modal-box" style={{ padding: 16, maxWidth: 480 }} role="dialog" aria-label="Adaugă în fișă" onClick={(e) => e.stopPropagation()}>
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Adaugă în fișă</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {contracteActive.filter((c) => !randuri.some((r) => r.contractId === c.id)).map((c) => (
+                  <button key={c.id} className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaChirie(c); inchide() }}><i className="ti ti-home" /> Chirie{contracteActive.length > 1 ? ` (${c.numar || c.nume})` : ''}</button>
+                ))}
+                <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaDinIndexuri(); inchide() }}><i className="ti ti-gauge" /> Din indexuri</button>
+                {!pj && !randuri.some((r) => r.tip === 'asociatie') && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaAsociatie(); inchide() }}><i className="ti ti-building-community" /> Asociație</button>}
+                <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaManual('Internet'); inchide() }}><i className="ti ti-wifi" /> Internet</button>
+                <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaManual('Apă (administrator bloc)'); inchide() }}><i className="ti ti-droplet" /> Apă</button>
+                <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { adaugaManual('Altele'); inchide() }}><i className="ti ti-receipt" /> Alt cost</button>
+              </div>
+              <button className="btn btn-ghost" style={{ width: '100%', height: 44, marginTop: 8, justifyContent: 'space-between' }} aria-expanded={altele} onClick={() => setAltele((v) => !v)}><span><i className="ti ti-mail" /> Alte facturi din e-mail</span><i className={`ti ${altele ? 'ti-chevron-up' : 'ti-chevron-down'}`} /></button>
+              {altele && (
+                <div style={{ marginTop: 8 }}>
+                  {candidate.filter((f) => !dejaInFisa(f)).slice(0, 12).map((f) => (
+                    <div key={f.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid #eee', fontSize: 13 }}>
+                      <span>{zi(f.dataEmitere)} · {ETICHETE[f.tipServiciu] || 'Utilitate'} · {f.furnizor}{esteCorectie(f) ? ` (${f.tipFactura})` : ''} · {lei(f.totalCuTva)} lei</span>
+                      <button className="btn btn-ghost btn-sm" onClick={() => { adaugaFactura(f); inchide() }}>Adaugă</button>
+                    </div>
+                  ))}
+                  {candidate.filter((f) => !dejaInFisa(f)).length === 0 && <div style={{ color: '#777', fontSize: 13 }}>Nicio altă factură pentru acest spațiu.</div>}
+                </div>
+              )}
+              <button className="btn btn-ghost" style={{ width: '100%', height: 40, marginTop: 10, color: '#666' }} onClick={inchide}>Închide</button>
+            </div>
+          </div>
+        )}
+
+        {sheetMai && poateScrie && !pj && (
+          <div className="modal-overlay" onClick={inchide}>
+            <div className="modal-box" style={{ padding: 16, maxWidth: 480 }} role="dialog" aria-label="Mai multe acțiuni" onClick={(e) => e.stopPropagation()}>
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Mai multe</div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {carton && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} disabled={!!ocupat} onClick={() => { pregatesteCarton(); inchide() }}><i className="ti ti-refresh" /> Pregătește din nou cartonașul</button>}
+                {carton && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { copiazaCarton(); inchide() }}><i className="ti ti-copy" /> Copiază mesajul complet (e-mail)</button>}
+                {carton && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { descarcaCarton(); inchide() }}><i className="ti ti-download" /> Descarcă imaginea</button>}
+                {carton && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { copiazaEmail(); inchide() }}><i className="ti ti-mail" /> Copiază e-mail</button>}
+                {carton && <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={() => { descarcaHtml(); inchide() }}><i className="ti ti-code" /> Descarcă HTML</button>}
+                <div style={{ borderTop: '1px solid #eee', paddingTop: 8, fontSize: 12, color: '#777' }}>PDF cu calculul și copiile facturilor</div>
+                <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} disabled={!!ocupat || !randuri.length} onClick={pregateste}><i className="ti ti-file-type-pdf" /> {ocupat === 'pdf' ? 'Se pregătește…' : pdf ? 'Pregătește din nou PDF-ul' : 'Pregătește PDF-ul'}</button>
+                {pdf && (
+                  <>
+                    <div style={{ fontSize: 13, color: '#2e7d32' }}>✓ PDF gata ({Math.round(pdf.file.size / 1024)} KB)</div>
+                    {pdf.avertismente && <div style={{ fontSize: 12, color: '#a15c00' }}>⚠ {pdf.avertismente}</div>}
+                    <button className="btn btn-primary" style={{ height: 44 }} onClick={trimiteWhatsApp}><i className="ti ti-brand-whatsapp" /> Trimite PDF-ul pe WhatsApp</button>
+                    <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={copiaza}><i className="ti ti-copy" /> Copiază mesajul</button>
+                    <a className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} href={pdf.url} target="_blank" rel="noreferrer"><i className="ti ti-eye" /> Vezi PDF</a>
+                    <button className="btn btn-ghost" style={{ height: 44, justifyContent: 'flex-start' }} onClick={descarca}><i className="ti ti-download" /> Descarcă PDF</button>
+                    {!trimisa && <button className="btn btn-primary" style={{ height: 44, background: '#2e7d32' }} disabled={!!ocupat} onClick={() => { amTrimis(); inchide() }}>✓ Am trimis (PDF)</button>}
+                  </>
+                )}
+              </div>
+              <button className="btn btn-ghost" style={{ width: '100%', height: 40, marginTop: 10, color: '#666' }} onClick={inchide}>Închide</button>
+            </div>
           </div>
         )}
 
