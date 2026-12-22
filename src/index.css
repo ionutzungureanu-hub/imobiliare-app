@@ -496,6 +496,14 @@ input[type=checkbox], input[type=radio] { -webkit-appearance: auto; appearance: 
 @keyframes gf-w { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes gf-h { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
+/* Registru lunar: bara cu totalul rămâne vizibilă jos; pe telefon stă deasupra barei de navigare */
+.fl-bara { position: sticky; bottom: 0; z-index: 20; background: #fff; border-top: 1px solid var(--border); margin: 8px -28px -24px; padding: 10px 28px; }
+.fl summary::-webkit-details-marker { display: none; }
+@media (max-width: 768px) {
+  .fl-bara { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); margin: 8px -12px 0; padding: 10px 12px; box-shadow: 0 -2px 8px rgba(20,33,61,.08); }
+  .fl input, .fl select { font-size: 16px; }
+}
+
 /* Dashboard: animații scurte, doar CSS (transform/opacity), o singură dată la deschidere */
 @keyframes dz-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes dz-inel { from { stroke-dasharray: 0 var(--c); } }
