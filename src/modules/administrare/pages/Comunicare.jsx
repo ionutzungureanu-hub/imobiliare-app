@@ -14,6 +14,7 @@ import { useImobile } from '../../../shared/hooks/useImobile'
 import { confirma } from '../../../shared/components/Confirmare'
 import { SceletLista } from '../../../shared/components/Schelet'
 import RandGlisabil from '../../../shared/components/RandGlisabil'
+import TextCuLinkuri from '../../../shared/components/TextCuLinkuri'
 
 const MAX_ATAS = 3_000_000
 // Atașamentele pot fi fișiere locale ({nume, tip, base64}) sau documente din Arhivă ({docId, nume, marime})
@@ -538,7 +539,7 @@ function Comentarii({ org }) {
       {lista.map(c => (
         <div key={c.id} style={{ fontSize: 13, marginBottom: 6 }}>
           <strong>{c.autorNume}</strong> <span style={{ color: 'var(--slate)', fontSize: 11 }}>{new Date(sec(c.creatLa) * 1000 || Date.now()).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{c.text}</div>
+          <div style={{ whiteSpace: 'pre-wrap' }}><TextCuLinkuri text={c.text} /></div>
         </div>
       ))}
       <div style={{ display: 'flex', gap: 8 }}>
@@ -610,7 +611,7 @@ function Mesaj({ m, toast, onSterge }) {
         {onSterge && <button className="btn btn-ghost btn-sm" onClick={onSterge} title="Șterge acest mesaj" style={{ padding: '0 6px' }}><i className="ti ti-trash" /></button>}
       </div>
       <div style={{ fontSize: 12, color: 'var(--slate)', marginBottom: 8 }}>Către: {(m.catre || []).map(numeP).join(', ') || '—'}{(m.cc || []).length > 0 && ` · Cc: ${m.cc.map(numeP).join(', ')}`}</div>
-      <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>{lung ? text.slice(0, 1500) + '…' : text || '(fără text)'}</div>
+      <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>{lung ? <><TextCuLinkuri text={text.slice(0, 1500)} />…</> : text ? <TextCuLinkuri text={text} /> : '(fără text)'}</div>
       {text.length > 1500 && <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => setTot(t => !t)}>{tot ? 'Restrânge' : 'Arată tot'}</button>}
       {(m.atasamente || []).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
