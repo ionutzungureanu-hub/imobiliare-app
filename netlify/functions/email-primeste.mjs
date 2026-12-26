@@ -58,10 +58,17 @@ const dinExpeditor = (adresa, domenii) => {
 
 
 // ── Comunicare: mesaje primite pe adresele din „Adrese e-mail” (colecția casute) ──────────────
+// Butoanele și linkurile din HTML („Apasă aici”) își păstrează adresa în text: „Apasă aici (https://…)”
+const linkuriInText = (html) => html.replace(/<a\s[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, eticheta) => {
+  const url = href.replace(/&amp;/g, '&').trim()
+  const et = eticheta.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!/^https?:\/\//i.test(url)) return et ? ` ${et} ` : ' '
+  return et && !et.includes(url) ? ` ${et} (${url}) ` : ` ${url} `
+})
 const textLiber = (email) => {
   let t = email.text || ''
   if (!t.trim() && email.html) {
-    t = email.html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+    t = linkuriInText(email.html).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, '\n')
       .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
       .replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n')
   }
